@@ -94,4 +94,11 @@ export type Log = {
 
 export type TextStyle = "normal" | "error" | "subtext" | "bg" | "highlight"
 
+-- a range of text drawn in one color, from first to last inclusive
+export type TextSegment = {
+	first: number,
+	last: number,
+	color: Color3,
+}
+
 return nil

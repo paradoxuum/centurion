@@ -19,6 +19,7 @@ local history = require("@self/history")
 local padding = require("./components/padding")
 local preferred_input = require("./input")
 local px = require("./px")
+local segmented_text = require("./components/segmented_text")
 local state = require("./state")
 local stroke = require("./components/stroke")
 local suggestions = require("@self/suggestions")
@@ -742,16 +743,12 @@ local function app()
 			},
 
 			-- syntax highlighted copy of the input, drawn over the textbox
-			text {
-				size = UDim2.fromScale(1, 1),
-				text = function()
-					return if touch() then "" else highlight(Players.LocalPlayer, raw_text(), state.theme())
+			segmented_text {
+				text = raw_text,
+				segments = function()
+					return if touch() then {} else highlight(Players.LocalPlayer, raw_text(), state.theme())
 				end,
-				rich_text = true,
-				xalignment = Enum.TextXAlignment.Left,
 				zindex = 2,
-
-				{ Interactable = false },
 			},
 
 			textbox {

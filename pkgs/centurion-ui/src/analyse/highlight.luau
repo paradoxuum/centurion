@@ -1,6 +1,5 @@
 --!strict
 local centurion = require("../../centurion")
-local rich = require("../rich")
 local types = require("../types")
 
 type Kind = "command" | "argument" | "string" | "invalid"
@@ -67,7 +66,8 @@ local function classify(executor: Player, text: string): { { span: vector, kind:
 	return highlights
 end
 
-local function highlight(executor: Player, text: string, theme: types.Theme): string
+-- splits the text into colored segments, covering everything but whitespace
+local function highlight(executor: Player, text: string, theme: types.Theme): { types.TextSegment }
 	local colors: { [Kind]: Color3 } = {
 		command = theme.highlight,
 		argument = theme.text,
@@ -75,16 +75,24 @@ local function highlight(executor: Player, text: string, theme: types.Theme): st
 		invalid = theme.error,
 	}
 
-	local out = {}
+	local out: { types.TextSegment } = {}
+	-- the tokens leave out the whitespace between them, but anything else
+	-- still has to be drawn
+	local function gap(first: number, last: number)
+		if text:sub(first, last):find("%S") then
+			table.insert(out, { first = first, last = last, color = theme.text })
+		end
+	end
+
 	local pos = 1
 	for _, item in classify(executor, text) do
-		table.insert(out, rich.escape(text:sub(pos, item.span.x - 1)))
-		table.insert(out, rich.color(rich.escape(text:sub(item.span.x, item.span.y)), colors[item.kind]))
+		gap(pos, item.span.x - 1)
+		table.insert(out, { first = item.span.x, last = item.span.y, color = colors[item.kind] })
 		pos = item.span.y + 1
 	end
-	table.insert(out, rich.escape(text:sub(pos)))
+	gap(pos, #text)
 
-	return table.concat(out)
+	return out
 end
 
 return highlight

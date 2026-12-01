@@ -18,6 +18,8 @@ type Text = {
 	read weight: Can<Enum.FontWeight>?,
 	read text_size: Can<number>?,
 	read text_style: Can<types.TextStyle>?,
+	-- overrides the color from text_style
+	read color: Can<Color3>?,
 	read xalignment: Can<Enum.TextXAlignment>?,
 	read wrapped: Can<boolean>?,
 	read rich_text: Can<boolean>?,
@@ -37,6 +39,9 @@ return function(props: Text)
 		TextSize = props.text_size or px(state.text_size),
 		TextTransparency = fade.fade(props.transparency),
 		TextColor3 = function()
+			if props.color then
+				return read(props.color)
+			end
 			return theme.text_color(state.theme(), props.text_style and read(props.text_style) or "normal")
 		end,
 		FontFace = function()

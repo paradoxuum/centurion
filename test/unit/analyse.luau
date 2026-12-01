@@ -254,18 +254,20 @@ TEST("analyse results", function()
 	CHECK(fakes.lookup_count() == lookups)
 
 	CASE("highlighting uses the check too, since it runs while vide updates")
-	local function color(hex: string)
-		return {
-			ToHex = function()
-				return hex
-			end,
-		}
-	end
-	local theme = { highlight = color("c"), text = color("t"), success = color("s"), error = color("e") } :: any
-	local out = highlight(wren, "ui_unban SomeoneOffline bad!name", theme)
+	local theme = { highlight = "c", text = "t", success = "s", error = "e" } :: any
+	local text = "ui_unban SomeoneOffline bad!name"
+	local out = highlight(wren, text, theme)
 	CHECK(fakes.lookup_count() == lookups)
-	CHECK(out:find('<font color="#t">SomeoneOffline</font>', 1, true) ~= nil)
-	CHECK(out:find('<font color="#e">bad!name</font>', 1, true) ~= nil)
+	local drawn = {}
+	for _, segment in out do
+		table.insert(drawn, `{text:sub(segment.first, segment.last)}={segment.color}`)
+	end
+	CHECK(table.concat(drawn, " ") == "ui_unban=c SomeoneOffline=t bad!name=e")
+
+	CASE("highlighting covers text between tokens that isn't whitespace")
+	local spaced = highlight(wren, "  ui_unban  ", theme)
+	CHECK(#spaced == 1)
+	CHECK(spaced[1].first == 3 and spaced[1].last == 10)
 
 	CASE("an unclosed quote is reported")
 	CHECK(error_of(run('ui_give wren "health')) == "Unclosed quote at position 14")
