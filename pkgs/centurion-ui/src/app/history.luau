@@ -213,7 +213,11 @@ local function history(props: History)
 			return UDim2.fromOffset(0, height)
 		end, 0.1),
 
-		ScrollBarThickness = px(3),
+		-- hidden while empty, since the top padding alone is taller than the
+		-- collapsed frame and would still show a scroll bar
+		ScrollBarThickness = function()
+			return if content_height() == 0 then 0 else px.get(3)
+		end,
 		ScrollBarImageColor3 = function()
 			return state.theme().subtext
 		end,
