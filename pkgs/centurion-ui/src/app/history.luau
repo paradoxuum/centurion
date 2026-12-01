@@ -31,6 +31,7 @@ type History = {
 	[number]: unknown,
 }
 
+-- the height of a line of text at the default text size
 local line_height = 23
 local top_padding = 4
 -- width of the status glyph column, which the message is indented by
@@ -190,7 +191,7 @@ local function history(props: History)
 	local content_height = source(0)
 	local hovered = source(false)
 	local max_height = px(function()
-		return line_height * (read(props.max_lines) :: number)
+		return line_height * state.text_scale() * (read(props.max_lines) :: number)
 	end)
 
 	return create "ScrollingFrame" {
