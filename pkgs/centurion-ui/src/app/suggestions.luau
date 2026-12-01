@@ -145,7 +145,9 @@ local function suggestion_row(
 
 			-- marks the suggestion Tab will complete
 			text {
-				size = px(UDim2.fromOffset(12, 0)),
+				size = px(function()
+					return UDim2.fromOffset(12 * state.text_scale(), 0)
+				end),
 				auto = "Y",
 				order = 1,
 				text = ">",

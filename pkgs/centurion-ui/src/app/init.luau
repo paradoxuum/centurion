@@ -649,6 +649,11 @@ local function app()
 
 	-- created inside the console so that it fades with it
 	local function input_field()
+		-- room for the prompt left of the input, which grows with the text
+		local function prompt_gutter(): number
+			return 15 * state.text_scale()
+		end
+
 		return background {
 			auto = "XY",
 			size = UDim2.fromScale(1, 0),
@@ -661,7 +666,7 @@ local function app()
 			padding {
 				y = px(5),
 				left = px(function()
-					return 25 + shake()
+					return 10 + prompt_gutter() + shake()
 				end),
 				right = px(function()
 					return 10 - shake()
@@ -691,7 +696,9 @@ local function app()
 
 				{
 					AnchorPoint = Vector2.new(0, 0.5),
-					Position = px(UDim2.new(0, -15, 0.5, 0)),
+					Position = px(function()
+						return UDim2.new(0, -prompt_gutter(), 0.5, 0)
+					end),
 				},
 			},
 

@@ -4,6 +4,11 @@ local vide = require("../vide")
 
 local source = vide.source
 
+-- the text size the layout's spacing is designed around
+local DEFAULT_TEXT_SIZE = 19
+
+local text_size = source(DEFAULT_TEXT_SIZE)
+
 return {
 	opened = source(false),
 	focused = source(false),
@@ -27,8 +32,13 @@ return {
 	header_icon = source("rbxassetid://115292290730914"),
 	clear_button = source(false),
 
-	text_size = source(19),
+	text_size = text_size,
 	subtext_size = source(16),
+	-- how much bigger the text is than the default, to scale spacing that has
+	-- to fit around it, like the prompt beside the input
+	text_scale = function(): number
+		return text_size() / DEFAULT_TEXT_SIZE
+	end,
 
 	anchor = source(Vector2.new(0.5, 0)),
 	position = source(UDim2.new(0.5, 0, 0, 0)),

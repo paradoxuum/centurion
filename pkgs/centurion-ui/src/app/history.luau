@@ -34,7 +34,9 @@ type History = {
 local line_height = 23
 local top_padding = 4
 -- width of the status glyph column, which the message is indented by
-local gutter = 12
+local function gutter(): number
+	return 12 * state.text_scale()
+end
 
 local function entry(value: () -> types.Log, i: number, on_select: (command: string) -> ())
 	local hovered = source(false)
@@ -108,7 +110,9 @@ local function entry(value: () -> types.Log, i: number, on_select: (command: str
 				flex():column():vertical("center"),
 
 				text {
-					size = px(UDim2.fromOffset(gutter, 0)),
+					size = px(function()
+						return UDim2.fromOffset(gutter(), 0)
+					end),
 					auto = "Y",
 					order = 1,
 					text = ">",
