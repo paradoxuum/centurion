@@ -119,6 +119,9 @@ local function suggestion_row(
 		end, 0.1)),
 		LayoutOrder = i,
 		Text = "",
+		-- the gamepad binding already moves through the suggestions, and the
+		-- selection outline isn't clipped to the console
+		Selectable = false,
 
 		MouseEnter = function()
 			hovered(true)

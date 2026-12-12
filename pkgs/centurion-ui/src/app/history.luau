@@ -91,6 +91,9 @@ local function entry(value: () -> types.Log, i: number, on_select: (command: str
 			BackgroundTransparency = 1,
 			LayoutOrder = 1,
 			Text = "",
+			-- the gamepad binding already browses the history, and the selection
+			-- outline isn't clipped to the console, so it spills out of tall entries
+			Selectable = false,
 
 			Activated = function()
 				on_select(value().command)
