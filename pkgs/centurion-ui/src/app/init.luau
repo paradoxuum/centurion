@@ -79,11 +79,6 @@ local function app()
 	local gamepad = derive(function()
 		return preferred() == Enum.PreferredInput.Gamepad
 	end)
-	local keyboard_visible = source(UserInputService.OnScreenKeyboardVisible)
-	cleanup(UserInputService:GetPropertyChangedSignal("OnScreenKeyboardVisible"):Connect(function()
-		keyboard_visible(UserInputService.OnScreenKeyboardVisible)
-	end))
-
 	-- top edge of the on-screen keyboard, in the same space as the console, or
 	-- nil when there isn't one taking up the screen
 	local function read_keyboard_top(): number?
@@ -94,11 +89,25 @@ local function app()
 		return UserInputService.OnScreenKeyboardPosition.Y - GuiService:GetGuiInset().Y
 	end
 	local keyboard_top = source(read_keyboard_top())
+
+	-- android pans the whole screen up while the focused textbox is under the
+	-- keyboard, which moves the keyboard down relative to the console. following
+	-- that grows the history back under the keyboard, which ends the pan and
+	-- shrinks it again, over and over. so while the keyboard stays open, its top
+	-- is only allowed to move up
 	local function update_keyboard_top()
-		keyboard_top(read_keyboard_top())
+		local top, current = read_keyboard_top(), untrack(keyboard_top)
+		keyboard_top(if top and current then math.min(top, current) else top)
 	end
 	cleanup(UserInputService:GetPropertyChangedSignal("OnScreenKeyboardPosition"):Connect(update_keyboard_top))
 	cleanup(UserInputService:GetPropertyChangedSignal("OnScreenKeyboardSize"):Connect(update_keyboard_top))
+
+	local keyboard_visible = source(UserInputService.OnScreenKeyboardVisible)
+	cleanup(UserInputService:GetPropertyChangedSignal("OnScreenKeyboardVisible"):Connect(function()
+		keyboard_visible(UserInputService.OnScreenKeyboardVisible)
+		-- a keyboard that opens again can be a different size, so start over
+		keyboard_top(read_keyboard_top())
+	end))
 
 	local next_cursor_pos = false
 	local refocus_deadline = 0
