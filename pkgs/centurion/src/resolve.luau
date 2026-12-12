@@ -20,8 +20,22 @@ export type Resolution = {
 
 	A quoted token is literal text and can never form part of a
 	name, so `roles "get"` resolves to `roles` with `get` as its argument.
+
+	Names are matched ignoring case, since mobile keyboards often capitalise
+	the first word, and resolve to the name as registered: `Roles Get` resolves
+	to `roles get`. `by_lower` maps lowercased names to registered ones; it's
+	built from `commands` when not given.
 ]]
-local function resolve(commands: types.CommandMap, text: string): Resolution
+local function resolve(commands: types.CommandMap, text: string, by_lower: { [string]: string }?): Resolution
+	local lookup = by_lower
+	if lookup == nil then
+		local built = {}
+		for registered in commands do
+			built[registered:lower()] = registered
+		end
+		lookup = built
+	end
+
 	local parse_result = parse(text, " ")
 	local tokens = parse_result.tokens
 
@@ -36,9 +50,9 @@ local function resolve(commands: types.CommandMap, text: string): Resolution
 
 		table.insert(candidate, token.text)
 
-		local candidate_name = table.concat(candidate, " ")
-		if commands[candidate_name] then
-			name = candidate_name
+		local registered = (lookup :: { [string]: string })[table.concat(candidate, " "):lower()]
+		if registered ~= nil and commands[registered] then
+			name = registered
 			name_end = i
 		end
 	end

@@ -7,6 +7,8 @@ local services = require("./services")
 local types = require("./types")
 
 local commands: types.CommandMap = {}
+-- lowercased name -> registered name, so input can name a command in any case
+local by_lower: { [string]: string } = {}
 
 type RegisterCallback = (name: string, command: types.Command<unknown>) -> ()
 
@@ -290,12 +292,23 @@ local function register<T...>(name: string | { string }, command: types.Command<
 
 	validate_command(names[1], command :: types.Command<unknown>)
 
+	-- names are matched ignoring case, so two that differ only in case would be
+	-- ambiguous, including two aliases of the same command
+	local claimed: { [string]: string } = {}
 	for _, v in names do
 		assert(commands[v] == nil, "Command with name '" .. v .. "' is already registered.")
+
+		local lower = v:lower()
+		local existing = by_lower[lower] or claimed[lower]
+		if existing ~= nil then
+			error(`Command name '{v}' conflicts with '{existing}', since command names ignore case.`)
+		end
+		claimed[lower] = v
 	end
 
 	for _, v in names do
 		commands[v] = command :: any
+		by_lower[v:lower()] = v
 	end
 
 	-- once per name, so listeners see every alias
@@ -332,6 +345,7 @@ local function unregister(name: string)
 
 	for _, v in names do
 		commands[v] = nil
+		by_lower[v:lower()] = nil
 	end
 
 	for _, v in names do
@@ -396,5 +410,6 @@ return {
 	on_execute = on_execute,
 	on_fail = on_fail,
 	commands = commands,
+	by_lower = by_lower,
 	check_arity = check_arity,
 }

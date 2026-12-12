@@ -88,6 +88,28 @@ TEST("partial subcommand", function()
 	CHECK(args_of(res) == "remove|Bob")
 end)
 
+TEST("case", function()
+	local res = resolve(commands, "Roles GET Bob")
+
+	CASE("names match ignoring case")
+	CHECK(res.name == "roles get")
+
+	CASE("arguments keep their case")
+	CHECK(args_of(res) == "Bob")
+
+	res = resolve({ ["Ping"] = true, ["Roles get"] = true } :: any, "ping")
+
+	CASE("resolves to the name as registered")
+	CHECK(res.name == "Ping")
+
+	CASE("multi-word names do too")
+	CHECK(resolve({ ["Roles get"] = true } :: any, "roles GET").name == "Roles get")
+
+	CASE("a given index is used")
+	CHECK(resolve(commands, "KICK Bob", { kick = "kick" }).name == "kick")
+	CHECK(resolve(commands, "ROLES get", { kick = "kick" }).name == nil)
+end)
+
 TEST("unclosed quotes", function()
 	CASE("are flagged")
 	CHECK(resolve(commands, 'kick "Bob').unclosed_quote)

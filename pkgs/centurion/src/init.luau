@@ -91,7 +91,7 @@ return {
 
 	parse_text = parse,
 	resolve_command = function(text: string): resolve.Resolution
-		return resolve(command.commands, text)
+		return resolve(command.commands, text, command.by_lower)
 	end,
 
 	result = {

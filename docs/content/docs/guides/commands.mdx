@@ -8,6 +8,8 @@ icon: Terminal
 
 Use `register_command` to add a command to the registry. The command name, description, arguments, and callback are all defined in a single table.
 
+Command names ignore case when they're typed, so `Ping` and `PING` both run `ping`. Arguments are passed through as typed.
+
 <CodeBlockTabs groupId="lang" defaultValue="luau" persist>
   <CodeBlockTabsList>
     <CodeBlockTabsTrigger value="luau">Luau</CodeBlockTabsTrigger>
@@ -130,7 +132,7 @@ register_command(["teleport", "tp"], {
 
 Commands are checked when they're registered rather than when a player first runs them. `register_command` and `:callback()` error if:
 
-- a name is already registered
+- a name is already registered, or differs from a registered name only in case
 - an argument uses a type that hasn't been registered
 - a required argument comes after an optional one
 - a `rest` argument isn't the last argument

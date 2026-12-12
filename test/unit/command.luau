@@ -794,4 +794,33 @@ TEST("network handler", function()
 	centurion.unregister_command("remote")
 end)
 
+TEST("command names ignore case", function()
+	centurion.register_command("Shout", {
+		arguments = function()
+			return centurion.args.string("text")
+		end,
+		callback = function(_ctx, text: string)
+			return text
+		end,
+	})
+
+	CASE("input resolves to the registered name")
+	CHECK(centurion.resolve_command("shout hi").name == "Shout")
+	CHECK(centurion.resolve_command("SHOUT hi").name == "Shout")
+
+	CASE("a name differing only in case can't be registered")
+	CHECK(not pcall(centurion.register_command, "shout", { callback = function() end }))
+	CHECK(not pcall(centurion.register_command, { "whisper", "Whisper" }, { callback = function() end }))
+	CHECK(centurion.registry.commands["shout"] == nil)
+	CHECK(centurion.registry.commands["whisper"] == nil)
+
+	centurion.unregister_command("Shout")
+
+	CASE("unregistering frees the name in any case")
+	CHECK(centurion.resolve_command("shout hi").name == nil)
+	CHECK(pcall(centurion.register_command, "shout", { callback = function() end }))
+
+	centurion.unregister_command("shout")
+end)
+
 return nil

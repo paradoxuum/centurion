@@ -269,7 +269,8 @@ type ParseResult = {
 centurion.register_command(name: string | { string }, command: Command<T...>)
 ```
 
-Adds a command to the registry. Pass an array of names to register aliases for the same command.
+Adds a command to the registry. Pass an array of names to register aliases for the same command. Names ignore case when typed, so a
+name can't differ from another registered name only in case.
 
 The command is validated before it's added. `register_command` errors if any name is already registered, an argument's type isn't
 registered, a required argument follows an optional one, a [`rest`](#rest) argument isn't last, or a [`num_args`](#num_args) count isn't a
@@ -784,6 +785,8 @@ Command names may contain spaces, so the **longest** registered name wins: with 
 `roles` and `roles get` registered, `roles get Bob` resolves to `roles get` with `Bob`
 as its argument. A quoted token is literal text and never forms part of a name, so
 `roles "get"` resolves to `roles` with `get` as its argument.
+
+Names are matched ignoring case, and `name` is the name as it was registered, so `Roles GET Bob` resolves to `roles get`.
 
 `args` keeps its quoting because argument transformers strip it themselves — pass the
 values straight to [`execute_command`](#execute_command).
