@@ -1,5 +1,5 @@
 local background = require("../components/background")
-local button_name = require("../button")
+local button_icon = require("../components/button_icon")
 local centurion = require("../../centurion")
 local container = require("../components/container")
 local corner = require("../components/corner")
@@ -213,6 +213,38 @@ local function suggestion_row(
 				end),
 			}
 		end),
+	}
+end
+
+-- a footer hint for gamepads: the buttons' icons followed by what they do
+local function button_hint(keys: { Enum.KeyCode }, label: string, order: number)
+	local icons = {}
+	for i, key in keys do
+		icons[i] = button_icon { key = key, order = i }
+	end
+
+	return container {
+		auto = "XY",
+		order = order,
+
+		flex():column():vertical("center"):gap(4),
+
+		container {
+			auto = "XY",
+			order = 1,
+
+			flex():column():vertical("center"),
+
+			icons,
+		},
+
+		text {
+			auto = "XY",
+			order = 2,
+			text = label,
+			text_size = px(state.subtext_size),
+			text_style = "subtext",
+		},
 	}
 end
 
@@ -595,35 +627,46 @@ local function suggestions(props: Suggestions)
 				padding { x = px(8), y = px(4) },
 				flex():column():vertical("center"):between("horizontal"),
 
-				text {
-					auto = "XY",
-					order = 1,
-					text = function()
-						local key = rich.color("%s", state.theme().text)
-						if input() == Enum.PreferredInput.Touch then
-							return `<b>{key:format("Tap")}</b> a suggestion to complete it`
-						elseif input() == Enum.PreferredInput.Gamepad then
-							return table.concat({
-								`<b>{key:format(button_name(Enum.KeyCode.ButtonA))}</b> complete`,
-								`<b>{key:format("D-pad")}</b> select`,
-								`<b>{key:format(button_name(Enum.KeyCode.ButtonX))}</b> edit`,
-								`<b>{key:format(button_name(Enum.KeyCode.ButtonY))}</b> run`,
-								`<b>{key:format(button_name(Enum.KeyCode.ButtonB))}</b> close`,
-							}, "    ")
-						end
+				-- the buttons are drawn as the controller's icons, which RichText can't
+				-- hold, so gamepads lay their hints out as a row instead
+				show(function()
+					return input() == Enum.PreferredInput.Gamepad
+				end, function()
+					return container {
+						auto = "XY",
+						order = 1,
 
-						local hints = {
-							`<b>{key:format("Tab")}</b> complete`,
-							`<b>{key:format("↑↓")}</b> select`,
-							`<b>{key:format("Enter")}</b> run`,
-						}
-						return table.concat(hints, "    ")
-					end,
-					rich_text = true,
-					text_size = px(state.subtext_size),
-					text_style = "subtext",
-					xalignment = Enum.TextXAlignment.Left,
-				},
+						flex():column():vertical("center"):gap(12),
+
+						button_hint({ Enum.KeyCode.ButtonA }, "complete", 1),
+						button_hint({ Enum.KeyCode.DPadUp, Enum.KeyCode.DPadDown }, "select", 2),
+						button_hint({ Enum.KeyCode.ButtonX }, "edit", 3),
+						button_hint({ Enum.KeyCode.ButtonY }, "run", 4),
+						button_hint({ Enum.KeyCode.ButtonB }, "close", 5),
+					}
+				end, function()
+					return text {
+						auto = "XY",
+						order = 1,
+						text = function()
+							local key = rich.color("%s", state.theme().text)
+							if input() == Enum.PreferredInput.Touch then
+								return `<b>{key:format("Tap")}</b> a suggestion to complete it`
+							end
+
+							local hints = {
+								`<b>{key:format("Tab")}</b> complete`,
+								`<b>{key:format("↑↓")}</b> select`,
+								`<b>{key:format("Enter")}</b> run`,
+							}
+							return table.concat(hints, "    ")
+						end,
+						rich_text = true,
+						text_size = px(state.subtext_size),
+						text_style = "subtext",
+						xalignment = Enum.TextXAlignment.Left,
+					}
+				end),
 
 				-- matches past the limit can't be scrolled to, so typing more is the only way to reach them.
 				-- only shown at the end of the list, where they would have been

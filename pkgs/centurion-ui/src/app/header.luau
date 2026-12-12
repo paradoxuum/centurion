@@ -1,5 +1,5 @@
 local background = require("../components/background")
-local button_name = require("../button")
+local button_icon = require("../components/button_icon")
 local container = require("../components/container")
 local corner = require("../components/corner")
 local flex = require("../components/flex")
@@ -161,29 +161,32 @@ local function header(props: Header)
 
 					flex():column():vertical("center"):gap(4),
 
-					background {
-						auto = "XY",
-						order = 1,
-						color = function()
-							return state.theme().surface
-						end,
-
-						corner(px(4)),
-						padding { x = px(4), y = px(1) },
-
-						text {
+					-- gamepads close with B rather than an activation key
+					show(function()
+						return input() == Enum.PreferredInput.Gamepad
+					end, function()
+						return button_icon { key = Enum.KeyCode.ButtonB, order = 1 }
+					end, function()
+						return background {
 							auto = "XY",
-							text = function()
-								-- gamepads close with B rather than an activation key
-								if input() == Enum.PreferredInput.Gamepad then
-									return button_name(Enum.KeyCode.ButtonB)
-								end
-								return #state.activation_keys() > 0 and key_label(state.activation_keys()[1]) or ""
+							order = 1,
+							color = function()
+								return state.theme().surface
 							end,
-							text_size = px(state.subtext_size),
-							weight = Enum.FontWeight.Bold,
-						},
-					},
+
+							corner(px(4)),
+							padding { x = px(4), y = px(1) },
+
+							text {
+								auto = "XY",
+								text = function()
+									return #state.activation_keys() > 0 and key_label(state.activation_keys()[1]) or ""
+								end,
+								text_size = px(state.subtext_size),
+								weight = Enum.FontWeight.Bold,
+							},
+						}
+					end),
 
 					text {
 						auto = "XY",
