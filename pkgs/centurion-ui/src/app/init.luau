@@ -77,8 +77,11 @@ local function app()
 	local touch = derive(function()
 		return preferred() == Enum.PreferredInput.Touch
 	end)
+	-- consoles always count, since their on-screen keyboard covers the screen
+	-- even when typing on a keyboard, which changes the preferred input
+	local ten_foot = GuiService:IsTenFootInterface()
 	local gamepad = derive(function()
-		return preferred() == Enum.PreferredInput.Gamepad
+		return ten_foot or preferred() == Enum.PreferredInput.Gamepad
 	end)
 	-- top edge of the on-screen keyboard, in the same space as the console, or
 	-- nil when there isn't one taking up the screen
@@ -521,9 +524,33 @@ local function app()
 		end
 	end
 
+	-- enter on a keyboard plugged into a console only confirms the on-screen
+	-- keyboard, which shows suggestions rather than running the command, so
+	-- pressing it again once the textbox has let go runs it, like the gamepad
+	-- binding does
+	if ten_foot then
+		cleanup(UserInputService.InputBegan:Connect(function(input)
+			if
+				state.opened()
+				and (input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.KeypadEnter)
+				and not activation_keys()[input.KeyCode]
+				-- while it's focused, enter belongs to the textbox, and submitting
+				-- here too would run the command twice if it ever reports enter
+				and UserInputService:GetFocusedTextBox() == nil
+				and not typing_elsewhere()
+				-- submitting nothing closes the console, but this press can come
+				-- after the command has already run and cleared the input, such
+				-- as when confirming the keyboard ran it
+				and raw_text():match("%S") ~= nil
+			then
+				submit(raw_text())
+			end
+		end))
+	end
+
 	-- consoles can only browse suggestions while their keyboard is closed, so
-	-- bind the gamepad to them until the textbox is focused again. this is
-	-- also the only way to run a command, since confirming the keyboard doesn't
+	-- bind the gamepad to them until the textbox is focused again. confirming
+	-- the keyboard doesn't run the command, so this runs it, as enter does
 	effect(function()
 		-- dismissing the keyboard can leave the textbox focused, so only treat it
 		-- as busy while the keyboard is actually showing
