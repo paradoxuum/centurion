@@ -32,6 +32,7 @@ local vide = require("../vide")
 local action = vide.action
 local cleanup = vide.cleanup
 local changed = vide.changed
+local create = vide.create
 local derive = vide.derive
 local effect = vide.effect
 local source = vide.source
@@ -663,6 +664,11 @@ local function app()
 			return 15 * state.text_scale()
 		end
 
+		-- the highlight's colors across the input, set once the overlay is created
+		local tint: () -> ColorSequence? = function()
+			return nil
+		end
+
 		return background {
 			auto = "XY",
 			size = UDim2.fromScale(1, 0),
@@ -765,6 +771,9 @@ local function app()
 					return if touch() then {} else highlight(Players.LocalPlayer, raw_text(), state.theme())
 				end,
 				zindex = 2,
+				bind_tint = function(value)
+					tint = value
+				end,
 			},
 
 			textbox {
@@ -775,6 +784,10 @@ local function app()
 				-- the highlighted overlay draws the text, but hiding it completely would also hide the cursor
 				transparency = function()
 					return if raw_text() == "" or touch() then 0 else 0.5
+				end,
+				-- white while tinted, since the gradient multiplies the text color
+				color = function()
+					return if tint() then Color3.new(1, 1, 1) else theme.text_color(state.theme(), "normal")
 				end,
 
 				text = raw_text,
@@ -845,6 +858,18 @@ local function app()
 					AutomaticSize = Enum.AutomaticSize.None,
 					Size = UDim2.fromScale(1, 1),
 					CursorPosition = cursor_pos,
+
+					-- the text still shows through at the overlay's antialiased edges,
+					-- which would leave a light outline around colored text unless it's
+					-- tinted to match. this also colors the cursor and selection
+					create "UIGradient" {
+						Enabled = function()
+							return tint() ~= nil
+						end,
+						Color = function()
+							return tint() or ColorSequence.new(Color3.new(1, 1, 1))
+						end,
+					},
 
 					changed("CursorPosition", function(new)
 						if next_cursor_pos then

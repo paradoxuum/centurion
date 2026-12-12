@@ -4,16 +4,24 @@ local types = require("../types")
 local vide = require("../../vide")
 
 local changed = vide.changed
+local cleanup = vide.cleanup
 local create = vide.create
 local effect = vide.effect
 local indexes = vide.indexes
 local source = vide.source
+local untrack = vide.untrack
 
 type SegmentedText = {
 	read text: () -> string,
 	read segments: () -> { types.TextSegment },
 	read zindex: number?,
+	-- receives the segment colors as a gradient across the text, or nil while
+	-- there are none, to tint the text drawn under this to match
+	read bind_tint: ((tint: () -> ColorSequence?) -> ())?,
 }
+
+-- a ColorSequence holds at most 20 keypoints, and each change of color takes two
+local max_color_changes = 9
 
 -- draws single line text in several colors, lined up exactly with a plain label
 -- of the same text, like a textbox under it.
@@ -33,6 +41,55 @@ return function(props: SegmentedText)
 		return UDim2.fromOffset(size().X, size().Y)
 	end
 
+	-- where each segment shows from, by its index. bumped when one is added or
+	-- removed, since the table itself isn't tracked
+	local lefts: { [number]: () -> number } = {}
+	local lefts_changed = source(0)
+
+	-- text under the segments still shows at their antialiased edges, so it's
+	-- tinted with the same colors to keep those edges from going lighter
+	local function tint(): ColorSequence?
+		lefts_changed()
+		local segments = props.segments()
+		local width = size().X
+		if #segments == 0 or width <= 0 then
+			return nil
+		end
+
+		local color = segments[1].color
+		local keypoints = { ColorSequenceKeypoint.new(0, color) }
+		local changes = 0
+		for i = 2, #segments do
+			local segment = segments[i]
+			local left = lefts[i]
+			if segment.color == color or left == nil then
+				continue
+			end
+			-- past the limit, the rest keeps the last color
+			if changes == max_color_changes then
+				break
+			end
+
+			-- switches at the same edge the segment is shown from
+			local edge = left() / width
+			local shown = edge + 0.1 / width
+			if edge <= keypoints[#keypoints].Time or shown >= 1 then
+				continue
+			end
+			table.insert(keypoints, ColorSequenceKeypoint.new(edge, color))
+			table.insert(keypoints, ColorSequenceKeypoint.new(shown, segment.color))
+			color = segment.color
+			changes += 1
+		end
+		table.insert(keypoints, ColorSequenceKeypoint.new(1, color))
+
+		return ColorSequence.new(keypoints)
+	end
+
+	if props.bind_tint then
+		props.bind_tint(tint)
+	end
+
 	return container {
 		size = UDim2.fromScale(1, 1),
 		zindex = props.zindex,
@@ -40,7 +97,7 @@ return function(props: SegmentedText)
 		{ Interactable = false },
 		changed("AbsoluteSize", size),
 
-		indexes(props.segments, function(segment: () -> types.TextSegment)
+		indexes(props.segments, function(segment: () -> types.TextSegment, i: number)
 			-- where the segment starts, measured from the text before it
 			local start = source(0)
 
@@ -55,6 +112,15 @@ return function(props: SegmentedText)
 			local function left(): number
 				return start() - pad()
 			end
+
+			lefts[i] = left
+			lefts_changed(untrack(lefts_changed) + 1)
+			cleanup(function()
+				if lefts[i] == left then
+					lefts[i] = nil
+					lefts_changed(untrack(lefts_changed) + 1)
+				end
+			end)
 
 			local measurer: TextLabel
 
