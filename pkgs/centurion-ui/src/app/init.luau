@@ -253,7 +253,11 @@ local function app()
 
 		local value = if index == 0 then cmd_draft else cmd_history[index]
 		raw_text(value)
-		cursor_pos(#value + 1)
+		-- moving the cursor shows it on consoles even with the keyboard closed,
+		-- and they always treat it as being at the end anyway
+		if not gamepad() then
+			cursor_pos(#value + 1)
+		end
 	end
 
 	local function handle_navigation(up: boolean)
@@ -437,15 +441,19 @@ local function app()
 			-- focus away, so keep analysing where the cursor was until the text
 			-- changes, otherwise the list would switch to suggestions for the end
 			-- of the input before the click lands. consoles always use the end,
-			-- since their keyboard covers the screen whenever the textbox is focused
+			-- since their keyboard covers the screen whenever the textbox is
+			-- focused. dismissing it can leave the textbox focused with the
+			-- cursor wherever it was, which completing a suggestion doesn't move
 			local value = raw_text()
-			local pos = cursor_pos()
-			if pos ~= -1 then
-				last_cursor = { pos = pos, text = value }
-			elseif not gamepad() and last_cursor and last_cursor.text == value then
-				pos = last_cursor.pos
-			else
-				pos = #value + 1
+			local pos = #value + 1
+			if not gamepad() then
+				local current = cursor_pos()
+				if current ~= -1 then
+					pos = current
+					last_cursor = { pos = current, text = value }
+				elseif last_cursor and last_cursor.text == value then
+					pos = last_cursor.pos
+				end
 			end
 
 			reanalyse(value, pos)
