@@ -33,6 +33,9 @@ export type Suggestions = {
 	read analysis: () -> types.AnalysisResult,
 	read selected_suggestion: () -> number,
 	read on_select: (suggestion: types.AnalysisSuggestion) -> (),
+	-- a chip was let go after being held to show its description, which, like
+	-- a tap, takes focus from the input
+	read on_preview_end: (() -> ())?,
 	-- the most room the popover can take up, in pixels, so it fits on screen
 	read max_height: (() -> number)?,
 	read order: number?,
@@ -72,6 +75,23 @@ local function pill(props: { text: () -> string, color: () -> Color3, order: num
 			weight = Enum.FontWeight.Bold,
 		},
 	}
+end
+
+-- the suggestion's name, with the characters matching the input emphasised
+local function highlighted_name(suggestion: types.AnalysisSuggestion): string
+	local name = suggestion.name
+	local highlight = state.theme().highlight
+
+	local out = {}
+	local pos = 1
+	for _, range in suggestion.matches do
+		table.insert(out, rich.escape(name:sub(pos, range.x - 1)))
+		table.insert(out, `<b>{rich.color(rich.escape(name:sub(range.x, range.y)), highlight)}</b>`)
+		pos = range.y + 1
+	end
+	table.insert(out, rich.escape(name:sub(pos)))
+
+	return table.concat(out)
 end
 
 local function suggestion_row(
@@ -165,22 +185,8 @@ local function suggestion_row(
 			text {
 				auto = "XY",
 				order = 2,
-				-- characters matching the input are emphasised
 				text = function()
-					local suggestion = value()
-					local name = suggestion.name
-					local highlight = state.theme().highlight
-
-					local out = {}
-					local pos = 1
-					for _, range in suggestion.matches do
-						table.insert(out, rich.escape(name:sub(pos, range.x - 1)))
-						table.insert(out, `<b>{rich.color(rich.escape(name:sub(range.x, range.y)), highlight)}</b>`)
-						pos = range.y + 1
-					end
-					table.insert(out, rich.escape(name:sub(pos)))
-
-					return table.concat(out)
+					return highlighted_name(value())
 				end,
 				rich_text = true,
 				text_style = function()
@@ -213,6 +219,175 @@ local function suggestion_row(
 				end),
 			}
 		end),
+	}
+end
+
+-- in points. the tap area's height is short of the usual 44 to leave the
+-- history some room above the keyboard on a landscape phone
+local chip_tap_height = 36
+local chip_tap_width = 44
+-- the chip drawn inside the tap area is smaller, since the text is small on
+-- phones and a chip filling the whole area looked heavy next to it
+local chip_height = 28
+-- how long a chip is held to show its description, in seconds
+local chip_hold_time = 0.35
+-- how far a press can move, in pixels, before it's a scroll rather than a hold
+local chip_drag_distance = 10
+
+-- on touch, suggestions are a single row of chips, which leaves more of the
+-- screen for the history while the keyboard is open, and gives each a bigger
+-- target than a line of the list. descriptions are left out to keep them short
+local function suggestion_chip(
+	value: () -> types.AnalysisSuggestion,
+	i: number,
+	props: Suggestions,
+	-- the chip being held, whose description is shown instead of the selected one's
+	previewed: vide.Source<number?>
+)
+	local function selected()
+		return (previewed() or props.selected_suggestion()) == i
+	end
+
+	-- a tap completes the suggestion, while holding the chip previews it. the
+	-- release after a hold still activates the button, so that's ignored
+	local hold_thread: thread? = nil
+	local held = false
+	local press_start = Vector2.zero
+
+	local function cancel_hold()
+		if hold_thread then
+			task.cancel(hold_thread)
+			hold_thread = nil
+		end
+	end
+
+	local function is_press(input: InputObject): boolean
+		return input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
+	end
+
+	cleanup(function()
+		cancel_hold()
+		if untrack(previewed) == i then
+			previewed(nil)
+		end
+	end)
+
+	-- the button is the tap area, which the UI being scaled down on phones would
+	-- leave too small to hit reliably, so it's sized in points rather than scaled
+	return create "TextButton" {
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = function()
+			return UDim2.fromOffset(0, math.max(chip_tap_height, px.convert(39)))
+		end,
+		AutoButtonColor = false,
+		BackgroundTransparency = 1,
+		LayoutOrder = i,
+		Text = "",
+		Selectable = false,
+
+		Activated = function()
+			if held then
+				return
+			end
+			props.on_select(value())
+		end,
+		InputBegan = function(input: InputObject)
+			if not is_press(input) then
+				return
+			end
+			cancel_hold()
+			held = false
+			press_start = Vector2.new(input.Position.X, input.Position.Y)
+			hold_thread = task.delay(chip_hold_time, function()
+				hold_thread = nil
+				held = true
+				previewed(i)
+			end)
+		end,
+		InputChanged = function(input: InputObject)
+			-- dragging scrolls the row rather than holding the chip
+			if hold_thread and is_press(input) then
+				local moved = Vector2.new(input.Position.X, input.Position.Y) - press_start
+				if moved.Magnitude > chip_drag_distance then
+					cancel_hold()
+				end
+			end
+		end,
+		InputEnded = function(input: InputObject)
+			if not is_press(input) then
+				return
+			end
+			cancel_hold()
+			if held then
+				if untrack(previewed) == i then
+					previewed(nil)
+				end
+				if props.on_preview_end then
+					props.on_preview_end()
+				end
+				-- after the release has activated the button
+				task.defer(function()
+					held = false
+				end)
+			end
+		end,
+
+		-- spaces the chips apart while keeping the space between them tappable
+		padding { x = px(3) },
+		-- short names like "tp" would otherwise be a sliver to tap
+		create "UISizeConstraint" {
+			MinSize = Vector2.new(chip_tap_width, 0),
+		},
+		-- the chip is centered in the tap area, which can be bigger than it
+		create "UIListLayout" {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		},
+
+		background {
+			auto = "X",
+			size = function()
+				return UDim2.fromOffset(0, math.max(chip_height, px.convert(31)))
+			end,
+			color = function()
+				return state.theme().surface
+			end,
+			-- unselected chips keep a faint background so they still read as buttons
+			transparency = spring(function()
+				if selected() then
+					return state.transparency()
+				end
+				return 1 - (1 - state.transparency()) * 0.5
+			end, 0.1),
+
+			corner(px(6)),
+			padding { x = px(10) },
+			-- marks the chip whose description is shown below the row
+			stroke {
+				color = function()
+					return state.theme().highlight
+				end,
+				transparency = spring(function()
+					return if selected() then 0.3 else 1
+				end, 0.1),
+			},
+			create "UIListLayout" {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+			},
+
+			text {
+				auto = "XY",
+				text = function()
+					return highlighted_name(value())
+				end,
+				rich_text = true,
+				text_style = function()
+					return if selected() then "normal" else "subtext"
+				end,
+			},
+		},
 	}
 end
 
@@ -263,6 +438,7 @@ local function suggestions(props: Suggestions)
 		local args: { centurion.Argument } = { cmd.arguments() }
 		return {
 			command = analysis.command,
+			description = cmd.description,
 			args = args,
 			index = analysis.argument.index,
 		}
@@ -282,6 +458,27 @@ local function suggestions(props: Suggestions)
 	end)
 
 	local input = preferred_input()
+	local touch = derive(function()
+		return input() == Enum.PreferredInput.Touch
+	end)
+	local has_list = derive(function()
+		return has_suggestions() and not touch()
+	end)
+	local has_chips = derive(function()
+		return has_suggestions() and touch()
+	end)
+
+	-- the chip being held on touch, if any
+	local previewed = source(nil :: number?)
+	-- chips have no room for descriptions, so the held chip's, or else the
+	-- selected one's, is shown on a line below them
+	local chip_description = derive(function(): types.AnalysisSuggestion?
+		if not has_chips() then
+			return nil
+		end
+		local suggestion = props.analysis().suggestions[previewed() or props.selected_suggestion()]
+		return if suggestion and suggestion.description then suggestion else nil
+	end)
 
 	-- the sections above the list, which are divided from it when both are shown
 	local has_details = derive(function()
@@ -305,7 +502,14 @@ local function suggestions(props: Suggestions)
 	end
 
 	return background {
-		auto = "XY",
+		-- the chips scroll sideways, so on touch the popover spans the console
+		-- rather than sizing to its contents
+		auto = function()
+			return if touch() then "Y" else "XY"
+		end,
+		size = function()
+			return if touch() then UDim2.fromScale(1, 0) else UDim2.new()
+		end,
 		order = props.order,
 		color = function()
 			return state.theme().background
@@ -371,7 +575,14 @@ local function suggestions(props: Suggestions)
 				flex():row():gap(4),
 
 				text {
-					auto = "XY",
+					-- wraps on touch, where the description below can be long
+					auto = function()
+						return if touch() then "Y" else "XY"
+					end,
+					size = function()
+						return if touch() then UDim2.fromScale(1, 0) else UDim2.new()
+					end,
+					wrapped = touch,
 					order = 1,
 					text = function()
 						local current = usage()
@@ -390,8 +601,14 @@ local function suggestions(props: Suggestions)
 									else rich.color(label, colors.subtext)
 							)
 						end
+						local signature = table.concat(parts, " ")
 
-						return table.concat(parts, " ")
+						-- touch has no list of descriptions, and completing a command
+						-- moves on to its arguments' suggestions, so say what it does here
+						if touch() and current.description then
+							return `{signature}\n{rich.color(rich.escape(current.description), colors.subtext)}`
+						end
+						return signature
 					end,
 					rich_text = true,
 					text_size = px(state.subtext_size),
@@ -449,7 +666,7 @@ local function suggestions(props: Suggestions)
 			end,
 		},
 
-		show(has_suggestions, function()
+		show(has_list, function()
 			local content_height = source(0)
 			local hovered = source(false)
 			local widths = source({} :: { [number]: number })
@@ -614,12 +831,113 @@ local function suggestions(props: Suggestions)
 			}
 		end),
 
+		show(has_chips, function()
+			local content_height = source(0)
+
+			-- a new set of suggestions starts back at the first chip
+			local names = derive(function()
+				local out = {}
+				for i, suggestion in props.analysis().suggestions do
+					out[i] = suggestion.name
+				end
+				return table.concat(out, "\0")
+			end)
+
+			return create "ScrollingFrame" {
+				AutomaticCanvasSize = Enum.AutomaticSize.X,
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				CanvasSize = UDim2.new(),
+				ScrollingDirection = Enum.ScrollingDirection.X,
+				ScrollBarThickness = 0,
+				LayoutOrder = 4,
+				Size = function()
+					return UDim2.new(1, 0, 0, content_height() + px.convert(8))
+				end,
+
+				padding(px(4)),
+
+				create "UIListLayout" {
+					FillDirection = Enum.FillDirection.Horizontal,
+					SortOrder = Enum.SortOrder.LayoutOrder,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					-- the tap areas' padding makes up the rest of the gap between chips
+					Padding = px(UDim.new(0, 2)),
+
+					changed("AbsoluteContentSize", function(size: Vector2)
+						content_height(size.Y)
+					end),
+				},
+
+				action(function(instance: ScrollingFrame)
+					effect(function()
+						names()
+						instance.CanvasPosition = Vector2.zero
+					end)
+				end),
+
+				indexes(function()
+					return props.analysis().suggestions
+				end, function(value: () -> types.AnalysisSuggestion, i)
+					return suggestion_chip(value, i, props, previewed)
+				end),
+
+				-- matches past the limit, which typing more narrows down to
+				show(function()
+					return (props.analysis().hidden_suggestions or 0) > 0
+				end, function()
+					return text {
+						auto = "XY",
+						-- after every chip
+						order = 2 ^ 31 - 1,
+						text = function()
+							return `+{props.analysis().hidden_suggestions} more`
+						end,
+						text_size = px(state.subtext_size),
+						text_style = "subtext",
+
+						padding { x = px(8) },
+					}
+				end),
+			}
+		end),
+
+		show(chip_description, function()
+			return container {
+				auto = "Y",
+				size = UDim2.fromScale(1, 0),
+				order = 7,
+
+				padding { x = px(8), top = px(1), bottom = px(6) },
+
+				text {
+					auto = "Y",
+					size = UDim2.fromScale(1, 0),
+					text = function()
+						local suggestion = chip_description()
+						if not suggestion then
+							return ""
+						end
+						local name = rich.color(`<b>{rich.escape(suggestion.name)}</b>`, state.theme().text)
+						return `{name}  {rich.escape(suggestion.description or "")}`
+					end,
+					rich_text = true,
+					wrapped = true,
+					text_size = px(state.subtext_size),
+					text_style = "subtext",
+					xalignment = Enum.TextXAlignment.Left,
+				},
+			}
+		end),
+
 		divider {
 			order = 5,
-			visible = has_suggestions,
+			visible = has_list,
 		},
 
-		show(has_suggestions, function()
+		-- hints for keyboards and gamepads. touch has nothing to learn beyond
+		-- tapping, so it keeps the room
+		show(has_list, function()
 			return container {
 				auto = "XY",
 				order = 6,
@@ -650,10 +968,6 @@ local function suggestions(props: Suggestions)
 						order = 1,
 						text = function()
 							local key = rich.color("%s", state.theme().text)
-							if input() == Enum.PreferredInput.Touch then
-								return `<b>{key:format("Tap")}</b> a suggestion to complete it`
-							end
-
 							local hints = {
 								`<b>{key:format("Tab")}</b> complete`,
 								`<b>{key:format("↑↓")}</b> select`,

@@ -1069,11 +1069,20 @@ local function app()
 				return reveal() * pop()
 			end, function()
 				return container {
-					auto = "XY",
+					-- on touch the suggestions are a row of chips that spans the input
+					auto = function()
+						return if touch() then "Y" else "XY"
+					end,
+					size = function()
+						return if touch() then UDim2.fromScale(1, 0) else UDim2.new()
+					end,
 					order = 2,
 
 					padding {
 						left = px(5),
+						right = px(function()
+							return if touch() then 5 else 0
+						end),
 						top = px(function()
 							return 4 * pop()
 						end),
@@ -1102,6 +1111,7 @@ local function app()
 								refocus()
 							end
 						end,
+						on_preview_end = refocus,
 
 						catch_hover(),
 					},
