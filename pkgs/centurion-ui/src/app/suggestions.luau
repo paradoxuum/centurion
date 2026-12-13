@@ -1,3 +1,5 @@
+local UserInputService = game:GetService("UserInputService")
+
 local background = require("../components/background")
 local button_icon = require("../components/button_icon")
 local centurion = require("../../centurion")
@@ -33,9 +35,10 @@ export type Suggestions = {
 	read analysis: () -> types.AnalysisResult,
 	read selected_suggestion: () -> number,
 	read on_select: (suggestion: types.AnalysisSuggestion) -> (),
-	-- a chip was let go after being held to show its description, which, like
-	-- a tap, takes focus from the input
-	read on_preview_end: (() -> ())?,
+	-- a chip was pressed, which, like any tap, takes focus from the input
+	read on_press: (() -> ())?,
+	-- the press on a chip ended, whether it was a tap, a hold or a drag
+	read on_release: (() -> ())?,
 	-- the most room the popover can take up, in pixels, so it fits on screen
 	read max_height: (() -> number)?,
 	read order: number?,
@@ -248,27 +251,63 @@ local function suggestion_chip(
 		return (previewed() or props.selected_suggestion()) == i
 	end
 
-	-- a tap completes the suggestion, while holding the chip previews it. the
-	-- release after a hold still activates the button, so that's ignored
+	-- a tap completes the suggestion, while holding the chip previews it and
+	-- dragging scrolls the row. letting go after a hold or a drag can still
+	-- activate the button, so that's ignored until the next press
+	local press: InputObject? = nil
+	local press_start = Vector2.zero
+	local press_connections: { RBXScriptConnection } = {}
 	local hold_thread: thread? = nil
 	local held = false
-	local press_start = Vector2.zero
-
-	local function cancel_hold()
-		if hold_thread then
-			task.cancel(hold_thread)
-			hold_thread = nil
-		end
-	end
+	local dragged = false
 
 	local function is_press(input: InputObject): boolean
 		return input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
 	end
 
-	cleanup(function()
-		cancel_hold()
+	-- whether an input belongs to the current press. a mouse's button and its
+	-- movement are separate inputs, while a touch is one input throughout
+	local function is_current(input: InputObject, movement: boolean): boolean
+		local current = press
+		if current == nil then
+			return false
+		end
+		if current.UserInputType == Enum.UserInputType.MouseButton1 then
+			return input.UserInputType
+				== (if movement then Enum.UserInputType.MouseMovement else Enum.UserInputType.MouseButton1)
+		end
+		return input == current
+	end
+
+	-- forgets the press, returning whether there was one
+	local function stop_press(): boolean
+		if hold_thread then
+			task.cancel(hold_thread)
+			hold_thread = nil
+		end
+		for _, connection in press_connections do
+			connection:Disconnect()
+		end
+		table.clear(press_connections)
+
+		local pressed = press ~= nil
+		press = nil
 		if untrack(previewed) == i then
 			previewed(nil)
+		end
+		return pressed
+	end
+
+	local function end_press()
+		if stop_press() and props.on_release then
+			props.on_release()
+		end
+	end
+
+	cleanup(function()
+		-- removed while pressed, so the press won't be let go of here
+		if stop_press() and props.on_release then
+			task.defer(props.on_release)
 		end
 	end)
 
@@ -286,7 +325,7 @@ local function suggestion_chip(
 		Selectable = false,
 
 		Activated = function()
-			if held then
+			if held or dragged then
 				return
 			end
 			props.on_select(value())
@@ -295,40 +334,52 @@ local function suggestion_chip(
 			if not is_press(input) then
 				return
 			end
-			cancel_hold()
+			end_press()
+			press = input
 			held = false
+			dragged = false
 			press_start = Vector2.new(input.Position.X, input.Position.Y)
+			if props.on_press then
+				props.on_press()
+			end
+
 			hold_thread = task.delay(chip_hold_time, function()
 				hold_thread = nil
 				held = true
 				previewed(i)
 			end)
-		end,
-		InputChanged = function(input: InputObject)
-			-- dragging scrolls the row rather than holding the chip
-			if hold_thread and is_press(input) then
-				local moved = Vector2.new(input.Position.X, input.Position.Y) - press_start
-				if moved.Magnitude > chip_drag_distance then
-					cancel_hold()
-				end
-			end
+
+			-- the press is followed beyond the chip, since it can be let go of
+			-- elsewhere, and the layout can move the chip out from under it
+			table.insert(
+				press_connections,
+				UserInputService.InputChanged:Connect(function(changed_input: InputObject)
+					if dragged or not is_current(changed_input, true) then
+						return
+					end
+					-- dragging scrolls the row rather than holding the chip
+					local moved = Vector2.new(changed_input.Position.X, changed_input.Position.Y) - press_start
+					if moved.Magnitude > chip_drag_distance then
+						dragged = true
+						if hold_thread then
+							task.cancel(hold_thread)
+							hold_thread = nil
+						end
+					end
+				end)
+			)
+			table.insert(
+				press_connections,
+				UserInputService.InputEnded:Connect(function(ended: InputObject)
+					if is_current(ended, false) then
+						end_press()
+					end
+				end)
+			)
 		end,
 		InputEnded = function(input: InputObject)
-			if not is_press(input) then
-				return
-			end
-			cancel_hold()
-			if held then
-				if untrack(previewed) == i then
-					previewed(nil)
-				end
-				if props.on_preview_end then
-					props.on_preview_end()
-				end
-				-- after the release has activated the button
-				task.defer(function()
-					held = false
-				end)
+			if is_current(input, false) then
+				end_press()
 			end
 		end,
 
@@ -494,11 +545,88 @@ local function suggestions(props: Suggestions)
 	local list: GuiObject? = nil
 	local chrome_height = source(0)
 
+	-- on touch, the descriptions are left out when the popover would otherwise
+	-- run past max_height, the chip's before the command's. these are the
+	-- frames they're shown in and their full heights, whether shown or not
+	local chip_description_frame: GuiObject? = nil
+	local command_description_frame: GuiObject? = nil
+	local chip_description_height = source(0)
+	local command_description_height = source(0)
+	-- height of the popover without the descriptions
+	local undescribed_height = source(0)
+
 	local function measure()
 		if root and list then
 			-- read together so both sizes are from the same layout pass
 			chrome_height(root.AbsoluteSize.Y - list.AbsoluteSize.Y)
 		end
+		if root then
+			local shown = 0
+			if chip_description_frame then
+				shown += chip_description_frame.AbsoluteSize.Y
+			end
+			if command_description_frame then
+				shown += command_description_frame.AbsoluteSize.Y
+			end
+			undescribed_height(root.AbsoluteSize.Y - shown)
+		end
+	end
+
+	local function description_room(): number
+		if props.max_height == nil then
+			return math.huge
+		end
+		return props.max_height() - undescribed_height()
+	end
+	local chip_description_fits = derive(function()
+		return chip_description_height() <= description_room()
+	end)
+	local command_description_fits = derive(function()
+		local room = description_room()
+		if chip_description_fits() then
+			room -= chip_description_height()
+		end
+		return command_description_height() <= room
+	end)
+
+	-- shows its contents at their full height while they fit, and otherwise
+	-- collapses to nothing. they're laid out inside a frame that clips them, so
+	-- their height is known either way
+	local function fitted(
+		order: number,
+		height: vide.Source<number>,
+		fits: () -> boolean,
+		set_frame: (GuiObject?) -> (),
+		contents: { unknown }
+	)
+		cleanup(function()
+			set_frame(nil)
+			height(0)
+		end)
+
+		return container {
+			size = function()
+				return UDim2.new(1, 0, 0, if fits() then height() else 0)
+			end,
+			order = order,
+			clip = true,
+
+			action(function(instance: GuiObject)
+				set_frame(instance)
+				cleanup(instance:GetPropertyChangedSignal("AbsoluteSize"):Connect(measure))
+			end),
+
+			container {
+				auto = "Y",
+				size = UDim2.fromScale(1, 0),
+
+				changed("AbsoluteSize", function(size: Vector2)
+					height(size.Y)
+				end),
+
+				contents,
+			},
+		}
 	end
 
 	return background {
@@ -574,45 +702,74 @@ local function suggestions(props: Suggestions)
 				padding { x = px(8), y = px(5) },
 				flex():row():gap(4),
 
-				text {
-					-- wraps on touch, where the description below can be long
+				container {
 					auto = function()
 						return if touch() then "Y" else "XY"
 					end,
 					size = function()
 						return if touch() then UDim2.fromScale(1, 0) else UDim2.new()
 					end,
-					wrapped = touch,
 					order = 1,
-					text = function()
+
+					flex():row(),
+
+					text {
+						-- wraps on touch, where the screen can be narrow
+						auto = function()
+							return if touch() then "Y" else "XY"
+						end,
+						size = function()
+							return if touch() then UDim2.fromScale(1, 0) else UDim2.new()
+						end,
+						wrapped = touch,
+						order = 1,
+						text = function()
+							local current = usage()
+							if not current then
+								return ""
+							end
+
+							local colors = state.theme()
+							local parts = { `<b>{rich.escape(current.command)}</b>` }
+							for i, value in current.args do
+								local label = rich.escape(format_argument(value))
+								table.insert(
+									parts,
+									if i == current.index
+										then `<b>{rich.color(label, colors.highlight)}</b>`
+										else rich.color(label, colors.subtext)
+								)
+							end
+							return table.concat(parts, " ")
+						end,
+						rich_text = true,
+						text_size = px(state.subtext_size),
+						xalignment = Enum.TextXAlignment.Left,
+					},
+
+					-- touch has no list of descriptions, and completing a command
+					-- moves on to its arguments' suggestions, so say what it does here
+					show(function()
 						local current = usage()
-						if not current then
-							return ""
-						end
-
-						local colors = state.theme()
-						local parts = { `<b>{rich.escape(current.command)}</b>` }
-						for i, value in current.args do
-							local label = rich.escape(format_argument(value))
-							table.insert(
-								parts,
-								if i == current.index
-									then `<b>{rich.color(label, colors.highlight)}</b>`
-									else rich.color(label, colors.subtext)
-							)
-						end
-						local signature = table.concat(parts, " ")
-
-						-- touch has no list of descriptions, and completing a command
-						-- moves on to its arguments' suggestions, so say what it does here
-						if touch() and current.description then
-							return `{signature}\n{rich.color(rich.escape(current.description), colors.subtext)}`
-						end
-						return signature
-					end,
-					rich_text = true,
-					text_size = px(state.subtext_size),
-					xalignment = Enum.TextXAlignment.Left,
+						return touch() and current ~= nil and current.description ~= nil
+					end, function()
+						return fitted(2, command_description_height, command_description_fits, function(frame)
+							command_description_frame = frame
+						end, {
+							text {
+								auto = "Y",
+								size = UDim2.fromScale(1, 0),
+								text = function()
+									local current = usage()
+									return current and current.description or ""
+								end,
+								wrapped = true,
+								text_size = px(state.subtext_size),
+								text_style = "subtext",
+								xalignment = Enum.TextXAlignment.Left,
+							},
+						})
+					end),
 				},
 
 				container {
@@ -903,11 +1060,9 @@ local function suggestions(props: Suggestions)
 		end),
 
 		show(chip_description, function()
-			return container {
-				auto = "Y",
-				size = UDim2.fromScale(1, 0),
-				order = 7,
-
+			return fitted(7, chip_description_height, chip_description_fits, function(frame)
+				chip_description_frame = frame
+			end, {
 				padding { x = px(8), top = px(1), bottom = px(6) },
 
 				text {
@@ -927,7 +1082,7 @@ local function suggestions(props: Suggestions)
 					text_style = "subtext",
 					xalignment = Enum.TextXAlignment.Left,
 				},
-			}
+			})
 		end),
 
 		divider {

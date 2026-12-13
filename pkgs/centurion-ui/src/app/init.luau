@@ -106,18 +106,33 @@ local function app()
 	cleanup(UserInputService:GetPropertyChangedSignal("OnScreenKeyboardPosition"):Connect(update_keyboard_top))
 	cleanup(UserInputService:GetPropertyChangedSignal("OnScreenKeyboardSize"):Connect(update_keyboard_top))
 
-	-- returning a command closes the keyboard, and refocusing for the next one
-	-- opens it again. in between, the history would grow into where the keyboard
-	-- was and push the input down, so the reopened keyboard would cover it and
-	-- the screen would pan to show it. so the keyboard's room is kept until it's
-	-- back. this holds where its top was, or nil when nothing is held
+	-- returning a command or pressing a suggestion chip closes the keyboard, and
+	-- refocusing afterwards opens it again. in between, the history would grow
+	-- into where the keyboard was and push the input down, so the reopened
+	-- keyboard would cover it and the screen would pan to show it. so the
+	-- keyboard's room is kept until it's back. this holds where its top was, or
+	-- nil when nothing is held
 	local held_keyboard_top = source(nil :: number?)
-	-- the keyboard is still showing when the command is returned, so the hold
-	-- only ends once it has closed and opened again
+	-- the keyboard can still be showing when the hold starts, so it only ends
+	-- once the keyboard has closed and opened again
 	local held_keyboard_closed = false
 	local hold_id = 0
+	-- the keyboard can also have closed just before the hold starts, so where
+	-- its top was while it was last open, and when it closed, are kept
+	local last_keyboard_top: number? = nil
+	local keyboard_closed_at = -math.huge
+	local keyboard_was_open = false
 
 	local function update_held_keyboard()
+		local top = untrack(keyboard_top)
+		if UserInputService.OnScreenKeyboardVisible and top then
+			last_keyboard_top = top
+			keyboard_was_open = true
+		elseif keyboard_was_open then
+			keyboard_was_open = false
+			keyboard_closed_at = os.clock()
+		end
+
 		if untrack(held_keyboard_top) == nil then
 			return
 		end
@@ -139,21 +154,42 @@ local function app()
 	end))
 
 	local function hold_keyboard_room()
-		local top = untrack(keyboard_top)
-		if not top or not untrack(keyboard_visible) then
+		-- this also stops a hold that's already going from running out
+		hold_id += 1
+		if untrack(held_keyboard_top) ~= nil then
 			return
 		end
+
+		local current = untrack(keyboard_top)
+		local open = UserInputService.OnScreenKeyboardVisible and current ~= nil
+		local top = if open then current elseif os.clock() - keyboard_closed_at < 0.5 then last_keyboard_top else nil
+		if not top then
+			return
+		end
+		held_keyboard_closed = not open
+		held_keyboard_top(top)
+	end
+
+	-- the keyboard has been asked to open again, so stop holding its room if it
+	-- doesn't come back. this waits from now rather than from the start of the
+	-- hold, which can be long before
+	local function release_keyboard_room()
 		hold_id += 1
 		local id = hold_id
-		held_keyboard_closed = false
-		held_keyboard_top(top)
-		-- in case the keyboard doesn't come back
 		task.delay(1, function()
 			if hold_id == id then
 				held_keyboard_top(nil)
 			end
 		end)
 	end
+
+	-- nothing is waiting for the keyboard once the console closes
+	effect(function()
+		if not state.opened() then
+			hold_id += 1
+			held_keyboard_top(nil)
+		end
+	end)
 
 	local next_cursor_pos = false
 	local refocus_deadline = 0
@@ -523,6 +559,7 @@ local function app()
 			end
 			task.delay(0.1, function()
 				state.focused(true)
+				release_keyboard_room()
 			end)
 		end
 
@@ -1111,7 +1148,13 @@ local function app()
 								refocus()
 							end
 						end,
-						on_preview_end = refocus,
+						-- the press releases the textbox, so the keyboard's room is kept
+						-- until letting go has opened it again
+						on_press = hold_keyboard_room,
+						on_release = function()
+							refocus()
+							release_keyboard_room()
+						end,
 
 						catch_hover(),
 					},
