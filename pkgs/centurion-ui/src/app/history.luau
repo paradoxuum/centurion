@@ -260,11 +260,16 @@ local function history(props: History)
 				stick = instance.CanvasPosition.Y >= bottom() - 2
 			end))
 
-			cleanup(instance:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(function()
+			local function follow()
 				if stick then
 					instance.CanvasPosition = Vector2.new(0, bottom())
 				end
-			end))
+			end
+
+			cleanup(instance:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(follow))
+			-- shrinking the frame (e.g. for the on-screen keyboard) doesn't move the
+			-- canvas, which would leave the newest entries hidden below the bottom
+			cleanup(instance:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(follow))
 
 			-- a new entry always scrolls back down
 			effect(function()

@@ -106,12 +106,54 @@ local function app()
 	cleanup(UserInputService:GetPropertyChangedSignal("OnScreenKeyboardPosition"):Connect(update_keyboard_top))
 	cleanup(UserInputService:GetPropertyChangedSignal("OnScreenKeyboardSize"):Connect(update_keyboard_top))
 
+	-- returning a command closes the keyboard, and refocusing for the next one
+	-- opens it again. in between, the history would grow into where the keyboard
+	-- was and push the input down, so the reopened keyboard would cover it and
+	-- the screen would pan to show it. so the keyboard's room is kept until it's
+	-- back. this holds where its top was, or nil when nothing is held
+	local held_keyboard_top = source(nil :: number?)
+	-- the keyboard is still showing when the command is returned, so the hold
+	-- only ends once it has closed and opened again
+	local held_keyboard_closed = false
+	local hold_id = 0
+
+	local function update_held_keyboard()
+		if untrack(held_keyboard_top) == nil then
+			return
+		end
+		if not UserInputService.OnScreenKeyboardVisible then
+			held_keyboard_closed = true
+		elseif held_keyboard_closed and read_keyboard_top() then
+			held_keyboard_top(nil)
+		end
+	end
+	cleanup(UserInputService:GetPropertyChangedSignal("OnScreenKeyboardPosition"):Connect(update_held_keyboard))
+	cleanup(UserInputService:GetPropertyChangedSignal("OnScreenKeyboardSize"):Connect(update_held_keyboard))
+
 	local keyboard_visible = source(UserInputService.OnScreenKeyboardVisible)
 	cleanup(UserInputService:GetPropertyChangedSignal("OnScreenKeyboardVisible"):Connect(function()
 		keyboard_visible(UserInputService.OnScreenKeyboardVisible)
 		-- a keyboard that opens again can be a different size, so start over
 		keyboard_top(read_keyboard_top())
+		update_held_keyboard()
 	end))
+
+	local function hold_keyboard_room()
+		local top = untrack(keyboard_top)
+		if not top or not untrack(keyboard_visible) then
+			return
+		end
+		hold_id += 1
+		local id = hold_id
+		held_keyboard_closed = false
+		held_keyboard_top(top)
+		-- in case the keyboard doesn't come back
+		task.delay(1, function()
+			if hold_id == id then
+				held_keyboard_top(nil)
+			end
+		end)
+	end
 
 	local next_cursor_pos = false
 	local refocus_deadline = 0
@@ -476,6 +518,9 @@ local function app()
 
 		-- on consoles the keyboard would cover the result, so leave it closed
 		if not gamepad() then
+			if touch() then
+				hold_keyboard_room()
+			end
 			task.delay(0.1, function()
 				state.focused(true)
 			end)
@@ -659,6 +704,11 @@ local function app()
 		local top_of_keyboard = keyboard_top()
 		if touch() and keyboard_visible() and top_of_keyboard then
 			bottom = math.min(bottom, top_of_keyboard)
+		end
+		-- kept while the keyboard closes and reopens after returning a command
+		local held = held_keyboard_top()
+		if touch() and held then
+			bottom = math.min(bottom, held)
 		end
 		return bottom - px.convert(8) - console_top() - console_fixed()
 	end
