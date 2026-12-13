@@ -154,15 +154,3 @@ centurion
 	:callback(function(ctx, user)
 		ctx.reply("User ID: " .. user.id .. ", Username: " .. user.name)
 	end)
-
-centurion
-	.command("broadcast", {
-		description = "Broadcast a message to all players",
-		arguments = function()
-			return centurion.rest(centurion.args.string("message", "The message to broadcast"))
-		end,
-	})
-	:callback(function(ctx, message)
-		print(message)
-		ctx.reply("Broadcasted message to all players.")
-	end)
