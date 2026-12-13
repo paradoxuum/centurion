@@ -225,6 +225,10 @@ local function suggestion_row(
 	}
 end
 
+-- the widest a command's description gets before wrapping, where the popover
+-- fits its contents rather than spanning the input
+local command_description_max_width = 400
+
 -- in points. the tap area's height is short of the usual 44 to leave the
 -- history some room above the keyboard on a landscape phone
 local chip_tap_height = 36
@@ -545,8 +549,8 @@ local function suggestions(props: Suggestions)
 	local list: GuiObject? = nil
 	local chrome_height = source(0)
 
-	-- on touch, the descriptions are left out when the popover would otherwise
-	-- run past max_height, the chip's before the command's. these are the
+	-- the descriptions are left out when the popover would otherwise run past
+	-- max_height, the chip's (on touch) before the command's. these are the
 	-- frames they're shown in and their full heights, whether shown or not
 	local chip_description_frame: GuiObject? = nil
 	local command_description_frame: GuiObject? = nil
@@ -561,11 +565,12 @@ local function suggestions(props: Suggestions)
 			chrome_height(root.AbsoluteSize.Y - list.AbsoluteSize.Y)
 		end
 		if root then
+			-- hidden descriptions keep their size, but take no room
 			local shown = 0
-			if chip_description_frame then
+			if chip_description_frame and chip_description_frame.Visible then
 				shown += chip_description_frame.AbsoluteSize.Y
 			end
-			if command_description_frame then
+			if command_description_frame and command_description_frame.Visible then
 				shown += command_description_frame.AbsoluteSize.Y
 			end
 			undescribed_height(root.AbsoluteSize.Y - shown)
@@ -589,43 +594,49 @@ local function suggestions(props: Suggestions)
 		return command_description_height() <= room
 	end)
 
-	-- shows its contents at their full height while they fit, and otherwise
-	-- collapses to nothing. they're laid out inside a frame that clips them, so
-	-- their height is known either way
+	-- shows its contents while they fit, and otherwise hides them. a hidden
+	-- frame takes no room in the layout but is still sized, so their height is
+	-- known either way. (a frame of a set height can't be used to collapse them
+	-- instead, as it would cap their automatic size, cutting wrapped text to a
+	-- line.) they span their parent, unless `fill` says otherwise, when they're
+	-- as wide as their contents instead
 	local function fitted(
 		order: number,
 		height: vide.Source<number>,
 		fits: () -> boolean,
 		set_frame: (GuiObject?) -> (),
-		contents: { unknown }
+		contents: { unknown },
+		fill: (() -> boolean)?
 	)
+		local function filled(): boolean
+			return fill == nil or fill()
+		end
+
 		cleanup(function()
 			set_frame(nil)
 			height(0)
 		end)
 
 		return container {
+			auto = function()
+				return if filled() then "Y" else "XY"
+			end,
 			size = function()
-				return UDim2.new(1, 0, 0, if fits() then height() else 0)
+				return if filled() then UDim2.fromScale(1, 0) else UDim2.new()
 			end,
 			order = order,
-			clip = true,
+			visible = fits,
 
 			action(function(instance: GuiObject)
 				set_frame(instance)
 				cleanup(instance:GetPropertyChangedSignal("AbsoluteSize"):Connect(measure))
 			end),
 
-			container {
-				auto = "Y",
-				size = UDim2.fromScale(1, 0),
+			changed("AbsoluteSize", function(size: Vector2)
+				height(size.Y)
+			end),
 
-				changed("AbsoluteSize", function(size: Vector2)
-					height(size.Y)
-				end),
-
-				contents,
-			},
+			contents,
 		}
 	end
 
@@ -747,18 +758,25 @@ local function suggestions(props: Suggestions)
 						xalignment = Enum.TextXAlignment.Left,
 					},
 
-					-- touch has no list of descriptions, and completing a command
-					-- moves on to its arguments' suggestions, so say what it does here
+					-- completing a command moves the suggestions on to its arguments,
+					-- which would leave nothing saying what it does, so say it here
 					show(function()
 						local current = usage()
-						return touch() and current ~= nil and current.description ~= nil
+						return current ~= nil and current.description ~= nil
 					end, function()
 						return fitted(2, command_description_height, command_description_fits, function(frame)
 							command_description_frame = frame
 						end, {
 							text {
-								auto = "Y",
-								size = UDim2.fromScale(1, 0),
+								-- on touch it wraps to the popover, which spans the input.
+								-- elsewhere the popover fits its contents, so the description
+								-- sets its own width, up to a limit past which it wraps
+								auto = function()
+									return if touch() then "Y" else "XY"
+								end,
+								size = function()
+									return if touch() then UDim2.fromScale(1, 0) else UDim2.new()
+								end,
 								text = function()
 									local current = usage()
 									return current and current.description or ""
@@ -767,8 +785,17 @@ local function suggestions(props: Suggestions)
 								text_size = px(state.subtext_size),
 								text_style = "subtext",
 								xalignment = Enum.TextXAlignment.Left,
+
+								create "UISizeConstraint" {
+									MaxSize = function()
+										local width = if touch()
+											then math.huge
+											else px.convert(command_description_max_width)
+										return Vector2.new(width, math.huge)
+									end,
+								},
 							},
-						})
+						}, touch)
 					end),
 				},
 

@@ -11,6 +11,7 @@ type Container = {
 	read auto: Can<Enum.AutomaticSize | "X" | "Y" | "XY">?,
 	read order: Can<number>?,
 	read clip: Can<boolean>?,
+	read visible: Can<boolean>?,
 
 	[number]: unknown,
 }
@@ -24,6 +25,7 @@ return function(props: Container)
 		LayoutOrder = props.order,
 		ZIndex = props.zindex,
 		ClipsDescendants = props.clip,
+		Visible = props.visible,
 
 		AutoLocalize = false,
 		BackgroundTransparency = 1,
