@@ -574,6 +574,18 @@ local function app()
 			table.remove(cmd_history)
 		end
 
+		-- the quote would run to the end of the input, so the command could run
+		-- with arguments other than the ones that were meant
+		if submitted.unclosed_quote then
+			local tokens = submitted.tokens
+			log(trimmed, {
+				success = false,
+				message = `Unclosed quote at position {tokens[#tokens].span.x}`,
+				timestamp = os.time(),
+			})
+			return
+		end
+
 		local cmd = submitted.name
 		if not cmd then
 			log(trimmed, {

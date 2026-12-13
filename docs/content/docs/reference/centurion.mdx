@@ -242,7 +242,7 @@ A parsed token from `parse_text`.
 type Token = {
     span:   vector,   -- x = start index, y = end index (inclusive, 1-based)
     text:   string,   -- unescaped text, with quotes removed
-    quoted: boolean,  -- whether any part of the token was quoted
+    quoted: boolean,  -- whether the token starts with a quote
 }
 ```
 
@@ -758,6 +758,7 @@ centurion.parse_text(text: string, split_char: string) -> ParseResult
 ```
 
 Tokenizes a raw string. Supports quoted strings (`"..."`, `'...'`) and escape sequences (`\n`, `\t`, `\r`, `\\`, `\"`, `\'`).
+A quote only opens at the start of a token, so one within a word is literal: `don't` is a single token, and doesn't leave a quote open.
 Each token includes its source span as a `vector` (`x` = start, `y` = end), and whether it was `quoted`.
 
 ---

@@ -54,12 +54,12 @@ local function parse(text: string, split_char: string): ParseResult
 			continue
 		end
 
-		if (c == '"' or c == "'") and not quote_char then
+		-- a quote only opens at the start of a token, so apostrophes within a
+		-- word like don't are kept as text
+		if (c == '"' or c == "'") and start == nil then
 			quote_char = c
 			quoted = true
-			if start == nil then
-				start = i
-			end
+			start = i
 			continue
 		end
 

@@ -272,10 +272,13 @@ TEST("analyse results", function()
 	CASE("an unclosed quote is reported")
 	CHECK(error_of(run('ui_give wren "health')) == "Unclosed quote at position 14")
 
-	CASE("an unclosed quote partway through a token is reported where it opens")
-	CHECK(error_of(run('ui_give wren ab"cd')) == "Unclosed quote at position 16")
-	CHECK(error_of(run('ui_give wren a"b"c\'d')) == "Unclosed quote at position 19")
-	CHECK(error_of(run('ui_give wren a\\"b"c')) == "Unclosed quote at position 18")
+	CASE("a quote partway through a word isn't left open")
+	CHECK(error_of(run('ui_give wren ab"cd')) == nil)
+	CHECK(error_of(run("ui_give wren don't")) == nil)
+	CHECK(error_of(run('ui_give wren \\"health')) == nil)
+
+	CASE("an unclosed quote after a closed one is reported where it opens")
+	CHECK(error_of(run('ui_echo "a" "b')) == "Unclosed quote at position 13")
 end)
 
 return nil
