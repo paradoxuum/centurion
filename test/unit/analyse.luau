@@ -126,6 +126,10 @@ TEST("analyse commands", function()
 	CHECK(res.suggestions[1].description == "Gives an item")
 	CHECK(res.suggestions[1].span == vector.create(1, 6, 0) and res.suggestions[1].replace == "ui_give")
 
+	CASE("commands that score the same are in name order")
+	res = run("ui_")
+	CHECK(names(res):find("ui_echo,ui_give,ui_role,ui_role add,", 1, true) ~= nil)
+
 	CASE("completing a command keeps the arguments after the cursor")
 	res = run("ui_g|ive wren sword")
 	CHECK(res.suggestions[1].name == "ui_give" and res.suggestions[1].span == vector.create(1, 7, 0))

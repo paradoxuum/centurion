@@ -41,8 +41,14 @@ local function subsequence_bonus(query: string, candidate: string): number
 end
 
 local function score(normalized: string, key: string): number
-	if key:sub(1, #normalized):lower() == normalized then
-		return 1000 - (#key - #normalized)
+	local lowered = key:lower()
+	if lowered:sub(1, #normalized) == normalized then
+		-- only the rest of the word being typed counts against a prefix match, so
+		-- "s" ranks "shift end" by "shift" and the shift commands stay together,
+		-- instead of every shorter command name pushing ahead of them. the rest of
+		-- the text only breaks ties, so "red" ranks "red" above "red team"
+		local word_end = (string.find(lowered, "%s", #normalized + 1) or #key + 1) - 1
+		return 1000 - (word_end - #normalized) - (#key - word_end) / 1000
 	end
 
 	local distance = leventine.score(normalized, key, false)
@@ -55,7 +61,8 @@ end
 
 -- returns the best matches, and how many there were before being limited.
 -- `keys` gives the strings a candidate can be found by, and its best scoring
--- key ranks it. by default a candidate is its own only key
+-- key ranks it. by default a candidate is its own only key. candidates that
+-- score the same keep their order in `candidates`
 local function suggest<T>(
 	input: string,
 	candidates: { T },
@@ -72,19 +79,23 @@ local function suggest<T>(
 	local get_keys = keys or identity
 	local normalized = input:lower()
 	local scored = {}
-	for _, candidate in candidates do
+	for index, candidate in candidates do
 		local best = MIN_SCORE
 		for _, key in get_keys(candidate) do
 			best = math.max(best, score(normalized, key))
 		end
 
 		if best > MIN_SCORE then
-			table.insert(scored, { value = candidate, score = best })
+			table.insert(scored, { value = candidate, score = best, index = index })
 		end
 	end
 
+	-- table.sort isn't stable
 	table.sort(scored, function(a, b)
-		return a.score > b.score
+		if a.score ~= b.score then
+			return a.score > b.score
+		end
+		return a.index < b.index
 	end)
 
 	local mapped = {}

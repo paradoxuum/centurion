@@ -256,6 +256,8 @@ local function analyse(
 			end
 			table.insert(to_match, k)
 		end
+		-- equal scores keep this order, and `cmds` is a map with no order of its own
+		table.sort(to_match)
 
 		-- names can contain spaces, so the name being typed is everything up to the
 		-- token under the cursor. tokens after it are kept, so that completing a

@@ -22,6 +22,19 @@ TEST("suggest", function()
 	matches = suggest("", { "b", "a" })
 	CHECK(matches[1] == "b" and matches[2] == "a")
 
+	CASE("a prefix match is ranked by the word being typed, not the whole text")
+	matches = suggest("s", { "shutdown", "server mod", "shift start", "shift end" })
+	CHECK(matches[1] == "shift end" and matches[2] == "shift start")
+	CHECK(matches[3] == "server mod" and matches[4] == "shutdown")
+
+	CASE("an exact match ranks above longer text that starts with it")
+	matches = suggest("red", { "red team", "red" })
+	CHECK(matches[1] == "red" and matches[2] == "red team")
+
+	CASE("equal scores keep the candidates' order")
+	matches = suggest("b", { "bc", "ba" })
+	CHECK(matches[1] == "bc" and matches[2] == "ba")
+
 	CASE("results are limited, but the total counts everything")
 	matches, total = suggest("t", { "test", "tea", "toast" }, 2)
 	CHECK(#matches == 2 and total == 3)
