@@ -19,11 +19,13 @@ loaded("duration", require("./duration"))
 loaded("leventine", require("./leventine"))
 loaded("limit", require("./limit"))
 loaded("log", require("./log"))
+loaded("messages", require("./messages"))
 loaded("parse", require("./parse"))
 loaded("player", require("./player"))
 loaded("resolve", require("./resolve"))
 loaded("suggest", require("./suggest"))
 loaded("sync", require("./sync"))
+loaded("translate", require("./translate"))
 loaded("user", require("./user"))
 
 -- FINISH returns the number of failures clamped to 0 or 1. a plain truthiness

@@ -1,6 +1,7 @@
 --!nonstrict
 local argument = require("./.")
 local finite = require("./finite")
+local messages = require("../messages")
 local result = require("../result")
 local types = require("../types")
 
@@ -226,7 +227,7 @@ local brick_color = register("brick_color", {
 	transform = function(value: string): types.Result<BrickColor>
 		local color_name = brick_color_set[value:lower()]
 		if not color_name then
-			return result.error(`BrickColor '{value}' not found.`)
+			return messages.err("brick_color_not_found", { text = value })
 		end
 		return result.success(BrickColor.new(color_name :: any))
 	end,
@@ -239,7 +240,7 @@ local hex_color_pattern = "^#?%x%x%x%x%x%x$"
 local hex_color = register("hex_color", {
 	transform = function(value: string): types.Result<Color3>
 		if not value:match(hex_color_pattern) then
-			return result.error(`Invalid hex code: {value}`)
+			return messages.err("invalid_hex", { text = value })
 		end
 		return result.success(Color3.fromHex(value))
 	end,
@@ -248,7 +249,7 @@ local hex_color = register("hex_color", {
 local rgb_color = argument.register_list_type("rgb_color", {
 	transform = function(text: { string }, _executor: Player): types.Result<Color3>
 		if #text ~= 3 then
-			return result.error("RGB color must have exactly 3 components.")
+			return messages.err("rgb_count")
 		end
 
 		local r = finite(text[1])
@@ -256,11 +257,11 @@ local rgb_color = argument.register_list_type("rgb_color", {
 		local b = finite(text[3])
 
 		if not r or not g or not b then
-			return result.error("All RGB components must be valid numbers.")
+			return messages.err("rgb_invalid")
 		end
 
 		if r < 0 or r > 255 or g < 0 or g > 255 or b < 0 or b > 255 then
-			return result.error("RGB components must be between 0 and 255.")
+			return messages.err("rgb_range")
 		end
 
 		return result.success(Color3.fromRGB(r, g, b))

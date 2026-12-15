@@ -1,3 +1,5 @@
+local centurion = require("../centurion")
+local locale = require("./locale")
 local theme = require("./theme")
 local types = require("./types")
 local vide = require("../vide")
@@ -21,9 +23,8 @@ return {
 	font = source(Font.fromId(16658246179)),
 	transparency = source(0.1),
 	format_date = source(function(log: types.Log): string
-		local dateTime = DateTime.fromUnixTimestamp(log.response.timestamp):FormatLocalTime("LT", "en-us")
-		local dateParts = dateTime:split(" ")
-		return `<b>{dateParts[1]}</b> {dateParts[2]}`
+		-- some locales use a 24-hour clock, or put the AM/PM marker first
+		return (locale.format_time(log.response.timestamp):gsub("%d+[:.]%d+", "<b>%0</b>"))
 	end),
 	visible_suggestions = source(5),
 	max_suggestions = source(50),
@@ -44,4 +45,9 @@ return {
 	position = source(UDim2.new(0.5, 0, 0, 0)),
 	width = source(UDim.new(0, 1000)),
 	display_order = source(1000),
+
+	-- whether roblox can translate commands' descriptions
+	auto_localize = source(true),
+	-- commands that come with the interface, whose descriptions it translates itself
+	built_in = {} :: { [centurion.Command<...any>]: true },
 }

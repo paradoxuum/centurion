@@ -27,7 +27,8 @@ return function(props: Container)
 		ClipsDescendants = props.clip,
 		Visible = props.visible,
 
-		AutoLocalize = false,
+		-- this would also turn it off for everything inside, so it's left to the text
+		AutoLocalize = true,
 		BackgroundTransparency = 1,
 
 		unpack(props),

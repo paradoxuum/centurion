@@ -8,6 +8,7 @@ local corner = require("../components/corner")
 local divider = require("../components/divider")
 local fade = require("../fade")
 local flex = require("../components/flex")
+local locale = require("../locale")
 local padding = require("../components/padding")
 local preferred_input = require("../input")
 local px = require("../px")
@@ -95,6 +96,28 @@ local function highlighted_name(suggestion: types.AnalysisSuggestion): string
 	table.insert(out, rich.escape(name:sub(pos)))
 
 	return table.concat(out)
+end
+
+-- whether roblox should translate a command's descriptions, which are written by
+-- the developer. it translates them to the player's language, so they're left as
+-- they are when another one was chosen with the `locale` option
+local function localize_command(name: string?): boolean
+	if not state.auto_localize() or locale.override() ~= nil then
+		return false
+	end
+
+	local cmd = name and centurion.registry.commands[name]
+	return cmd ~= nil and not state.built_in[cmd]
+end
+
+-- an argument's suggestions can be described by anything, such as a player's
+-- display name, so only commands are left for roblox to translate
+local function localize_suggestion(suggestion: types.AnalysisSuggestion): boolean
+	return suggestion.kind == "command" and localize_command(suggestion.name)
+end
+
+local function suggestion_description(suggestion: types.AnalysisSuggestion): string
+	return locale.tr_message(suggestion.description or "", suggestion.description_key)
 end
 
 local function suggestion_row(
@@ -210,7 +233,10 @@ local function suggestion_row(
 				auto = "XY",
 				order = 2,
 				text = function()
-					return value().description or ""
+					return suggestion_description(value())
+				end,
+				localize = function()
+					return localize_suggestion(value())
 				end,
 				text_size = px(state.subtext_size),
 				text_style = "subtext",
@@ -447,6 +473,7 @@ local function suggestion_chip(
 end
 
 -- a footer hint for gamepads: the buttons' icons followed by what they do
+-- `label` is the key of a translated string
 local function button_hint(keys: { Enum.KeyCode }, label: string, order: number)
 	local icons = {}
 	for i, key in keys do
@@ -471,7 +498,9 @@ local function button_hint(keys: { Enum.KeyCode }, label: string, order: number)
 		text {
 			auto = "XY",
 			order = 2,
-			text = label,
+			text = function()
+				return locale.tr(label)
+			end,
 			text_size = px(state.subtext_size),
 			text_style = "subtext",
 		},
@@ -684,7 +713,7 @@ local function suggestions(props: Suggestions)
 				pill {
 					order = 1,
 					text = function()
-						return "error"
+						return locale.tr("error")
 					end,
 					color = function()
 						return state.theme().error
@@ -695,7 +724,8 @@ local function suggestions(props: Suggestions)
 					auto = "XY",
 					order = 2,
 					text = function()
-						return props.analysis().result.error or ""
+						local res = props.analysis().result
+						return if res.success then "" else locale.tr_message(res.error, res.key, res.params)
 					end,
 					text_size = px(state.subtext_size),
 					text_style = "error",
@@ -781,6 +811,10 @@ local function suggestions(props: Suggestions)
 									local current = usage()
 									return current and current.description or ""
 								end,
+								localize = function()
+									local current = usage()
+									return current ~= nil and localize_command(current.command)
+								end,
 								wrapped = true,
 								text_size = px(state.subtext_size),
 								text_style = "subtext",
@@ -833,6 +867,10 @@ local function suggestions(props: Suggestions)
 							order = 3,
 							text = function()
 								return arg() and arg().description or ""
+							end,
+							localize = function()
+								local current = usage()
+								return current ~= nil and localize_command(current.command)
 							end,
 							text_size = px(state.subtext_size),
 							text_style = "subtext",
@@ -1075,7 +1113,7 @@ local function suggestions(props: Suggestions)
 						-- after every chip
 						order = 2 ^ 31 - 1,
 						text = function()
-							return `+{props.analysis().hidden_suggestions} more`
+							return locale.tr("more", { count = props.analysis().hidden_suggestions or 0 })
 						end,
 						text_size = px(state.subtext_size),
 						text_style = "subtext",
@@ -1092,22 +1130,44 @@ local function suggestions(props: Suggestions)
 			end, {
 				padding { x = px(8), top = px(1), bottom = px(6) },
 
-				text {
+				container {
 					auto = "Y",
 					size = UDim2.fromScale(1, 0),
-					text = function()
-						local suggestion = chip_description()
-						if not suggestion then
-							return ""
-						end
-						local name = rich.color(`<b>{rich.escape(suggestion.name)}</b>`, state.theme().text)
-						return `{name}  {rich.escape(suggestion.description or "")}`
-					end,
-					rich_text = true,
-					wrapped = true,
-					text_size = px(state.subtext_size),
-					text_style = "subtext",
-					xalignment = Enum.TextXAlignment.Left,
+
+					flex():column():gap(8),
+
+					text {
+						auto = "XY",
+						order = 1,
+						text = function()
+							local suggestion = chip_description()
+							return suggestion and suggestion.name or ""
+						end,
+						weight = Enum.FontWeight.Bold,
+						text_size = px(state.subtext_size),
+					},
+
+					-- apart from the name, since roblox translates whole labels
+					text {
+						auto = "Y",
+						order = 2,
+						text = function()
+							local suggestion = chip_description()
+							return if suggestion then suggestion_description(suggestion) else ""
+						end,
+						localize = function()
+							local suggestion = chip_description()
+							return suggestion ~= nil and localize_suggestion(suggestion)
+						end,
+						wrapped = true,
+						text_size = px(state.subtext_size),
+						text_style = "subtext",
+						xalignment = Enum.TextXAlignment.Left,
+
+						create "UIFlexItem" {
+							FlexMode = Enum.UIFlexMode.Fill,
+						},
+					},
 				},
 			})
 		end),
@@ -1138,22 +1198,24 @@ local function suggestions(props: Suggestions)
 
 						flex():column():vertical("center"):gap(12),
 
-						button_hint({ Enum.KeyCode.ButtonA }, "complete", 1),
-						button_hint({ Enum.KeyCode.DPadUp, Enum.KeyCode.DPadDown }, "select", 2),
-						button_hint({ Enum.KeyCode.ButtonX }, "edit", 3),
-						button_hint({ Enum.KeyCode.ButtonY }, "run", 4),
-						button_hint({ Enum.KeyCode.ButtonB }, "close", 5),
+						button_hint({ Enum.KeyCode.ButtonA }, "hint_complete", 1),
+						button_hint({ Enum.KeyCode.DPadUp, Enum.KeyCode.DPadDown }, "hint_select", 2),
+						button_hint({ Enum.KeyCode.ButtonX }, "hint_edit", 3),
+						button_hint({ Enum.KeyCode.ButtonY }, "hint_run", 4),
+						button_hint({ Enum.KeyCode.ButtonB }, "hint_close", 5),
 					}
 				end, function()
 					return text {
 						auto = "XY",
 						order = 1,
 						text = function()
-							local key = rich.color("%s", state.theme().text)
+							local function hint(key: string, label: string)
+								return `<b>{rich.color(key, state.theme().text)}</b> {rich.escape(locale.tr(label))}`
+							end
 							local hints = {
-								`<b>{key:format("Tab")}</b> complete`,
-								`<b>{key:format("↑↓")}</b> select`,
-								`<b>{key:format("Enter")}</b> run`,
+								hint("Tab", "hint_complete"),
+								hint("↑↓", "hint_select"),
+								hint("Enter", "hint_run"),
 							}
 							return table.concat(hints, "    ")
 						end,
@@ -1173,7 +1235,7 @@ local function suggestions(props: Suggestions)
 						auto = "XY",
 						order = 2,
 						text = function()
-							return `+{props.analysis().hidden_suggestions} more`
+							return locale.tr("more", { count = props.analysis().hidden_suggestions or 0 })
 						end,
 						text_size = px(state.subtext_size),
 						text_style = "subtext",

@@ -30,6 +30,7 @@ export type CommandBuilder<T...> = types.CommandBuilder<T...>
 
 export type Ok<T = unknown> = types.Ok<T>
 export type Err = types.Err
+export type ErrorParams = types.ErrorParams
 export type Result<T = unknown> = types.Result<T>
 export type Context = types.ExecutionContext
 export type Response = types.Response

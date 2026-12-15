@@ -28,6 +28,8 @@ type ExecutionContext = struct {
 		success: boolean,
 		message: string.binary,
 		timestamp: u32,
+		key: string.binary?,
+		params: unknown,
 	}?,
 }
 

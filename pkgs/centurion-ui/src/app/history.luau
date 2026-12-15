@@ -3,6 +3,7 @@ local container = require("../components/container")
 local corner = require("../components/corner")
 local fade = require("../fade")
 local flex = require("../components/flex")
+local locale = require("../locale")
 local padding = require("../components/padding")
 local px = require("../px")
 local state = require("../state")
@@ -168,7 +169,8 @@ local function entry(value: () -> types.Log, i: number, on_select: (command: str
 
 			textbox {
 				text = function()
-					return value().response.message or "N/A"
+					local response = value().response
+					return locale.tr_message(response.message or "N/A", response.key, response.params)
 				end,
 				text_style = function()
 					return if success() then "normal" else "error"

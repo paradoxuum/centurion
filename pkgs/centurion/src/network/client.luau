@@ -148,15 +148,6 @@ local remotes = ReplicatedStorage:WaitForChild("ZAP")
 local reliable = remotes:WaitForChild("CENTURION_RELIABLE")
 assert(reliable:IsA("RemoteEvent"), "Expected CENTURION_RELIABLE to be a RemoteEvent")
 
-export type SyncData = ({
-	["kind"]: "command",
-	["data"]: ({
-		["description"]: ((string)?),
-		["arguments"]: ((unknown)),
-	}),
-} | {
-	["kind"]: "none",
-})
 export type ExecutionContext = ({
 	["executor"]: (Player),
 	["command"]: (string),
@@ -166,12 +157,19 @@ export type ExecutionContext = ({
 		["success"]: (boolean),
 		["message"]: (string),
 		["timestamp"]: (number),
+		["key"]: ((string)?),
+		["params"]: ((unknown)),
 	})?),
 })
-export type Command = ({
-	["description"]: ((string)?),
-	["arguments"]: ((unknown)),
-})
+export type SyncMap = ({ [(string)]: ({
+	["kind"]: "command",
+	["data"]: ({
+		["description"]: ((string)?),
+		["arguments"]: ((unknown)),
+	}),
+} | {
+	["kind"]: "none",
+}) })
 export type SyncPayload = ({
 	["type"]: "init",
 	["data"]: ({ [(string)]: ({
@@ -195,7 +193,7 @@ export type SyncPayload = ({
 		["kind"]: "none",
 	}) }),
 })
-export type SyncMap = ({ [(string)]: ({
+export type SyncData = ({
 	["kind"]: "command",
 	["data"]: ({
 		["description"]: ((string)?),
@@ -203,7 +201,11 @@ export type SyncMap = ({ [(string)]: ({
 	}),
 } | {
 	["kind"]: "none",
-}) })
+})
+export type Command = ({
+	["description"]: ((string)?),
+	["arguments"]: ((unknown)),
+})
 
 local function SendEvents()
 	if outgoing_used ~= 0 then
@@ -335,6 +337,18 @@ reliable.OnClientEvent:Connect(function(buff, inst)
 				local len_9 = buffer.readu16(incoming_buff, read(2))
 				value["response"]["message"] = buffer.readstring(incoming_buff, read(len_9), len_9)
 				value["response"]["timestamp"] = buffer.readu32(incoming_buff, read(4))
+				if bit32.btest(bool_4, 0b0000000000000100) then
+					local len_10 = buffer.readu16(incoming_buff, read(2))
+					value["response"]["key"] = buffer.readstring(incoming_buff, read(len_10), len_10)
+				else
+					value["response"]["key"] = nil
+				end
+				if bit32.btest(bool_4, 0b0000000000001000) then
+					incoming_ipos = incoming_ipos + 1
+					value["response"]["params"] = incoming_inst[incoming_ipos]
+				else
+					value["response"]["params"] = nil
+				end
 			else
 				value["response"] = nil
 			end
@@ -404,6 +418,8 @@ local returns = {
 				["success"]: (boolean),
 				["message"]: (string),
 				["timestamp"]: (number),
+				["key"]: ((string)?),
+				["params"]: ((unknown)),
 			})?),
 		}))
 			function_call_id += 1
@@ -418,32 +434,32 @@ local returns = {
 			buffer.writeu8(outgoing_buff, outgoing_apos, function_call_id)
 			local bool_5 = 0
 			local bool_5_pos_1 = alloc(1)
-			local len_10 = #Command
+			local len_11 = #Command
 			alloc(2)
-			buffer.writeu16(outgoing_buff, outgoing_apos, len_10)
-			alloc(len_10)
-			buffer.writestring(outgoing_buff, outgoing_apos, Command, len_10)
+			buffer.writeu16(outgoing_buff, outgoing_apos, len_11)
+			alloc(len_11)
+			buffer.writestring(outgoing_buff, outgoing_apos, Command, len_11)
 			if Args ~= nil then
 				bool_5 = bit32.bor(bool_5, 0b0000000000000001)
-				local len_11 = #Args
+				local len_12 = #Args
 				alloc(2)
-				buffer.writeu16(outgoing_buff, outgoing_apos, len_11)
-				for i_2 = 1, len_11 do
+				buffer.writeu16(outgoing_buff, outgoing_apos, len_12)
+				for i_2 = 1, len_12 do
 					local val_4 = Args[i_2]
-					local len_12 = #val_4
+					local len_13 = #val_4
 					alloc(2)
-					buffer.writeu16(outgoing_buff, outgoing_apos, len_12)
-					alloc(len_12)
-					buffer.writestring(outgoing_buff, outgoing_apos, val_4, len_12)
+					buffer.writeu16(outgoing_buff, outgoing_apos, len_13)
+					alloc(len_13)
+					buffer.writestring(outgoing_buff, outgoing_apos, val_4, len_13)
 				end
 			end
 			if Input ~= nil then
 				bool_5 = bit32.bor(bool_5, 0b0000000000000010)
-				local len_13 = #Input
+				local len_14 = #Input
 				alloc(2)
-				buffer.writeu16(outgoing_buff, outgoing_apos, len_13)
-				alloc(len_13)
-				buffer.writestring(outgoing_buff, outgoing_apos, Input, len_13)
+				buffer.writeu16(outgoing_buff, outgoing_apos, len_14)
+				alloc(len_14)
+				buffer.writestring(outgoing_buff, outgoing_apos, Input, len_14)
 			end
 			buffer.writeu8(outgoing_buff, bool_5_pos_1, bool_5)
 			reliable_event_queue[1][function_call_id] = coroutine.running()

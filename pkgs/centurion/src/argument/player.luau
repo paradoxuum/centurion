@@ -1,4 +1,5 @@
 local argument = require("./.")
+local messages = require("../messages")
 local result = require("../result")
 local services = require("../services")
 local types = require("../types")
@@ -35,7 +36,7 @@ local fuzzy_tiers: { Tier } = {
 }
 
 local function not_found(text: string): types.Err
-	return result.error(`Player '{text}' not found.`)
+	return messages.err("player_not_found", { text = text })
 end
 
 local function ambiguous(text: string, found: { Player }): types.Err
@@ -47,16 +48,16 @@ local function ambiguous(text: string, found: { Player }): types.Err
 
 	local listed = table.concat(names, ", ", 1, math.min(#names, MAX_LISTED))
 	if #names > MAX_LISTED then
-		listed ..= ` and {#names - MAX_LISTED} more`
+		return messages.err("player_ambiguous_more", { text = text, names = listed, count = #names - MAX_LISTED })
 	end
 
-	return result.error(`'{text}' matches more than one player: {listed}.`)
+	return messages.err("player_ambiguous", { text = text, names = listed })
 end
 
 local function random_player(): types.Result<Player>
 	local players = services.Players:GetPlayers()
 	if #players == 0 then
-		return result.error("There are no players to choose from.")
+		return messages.err("no_players")
 	end
 	return result.success(players[math.random(1, #players)])
 end
@@ -94,7 +95,7 @@ local function options_of<O>(arg: types.Argument<O>?): O?
 end
 
 local function not_allowed(text: string): types.Err
-	return result.error(`'{text}' can't be used here.`)
+	return messages.err("player_not_allowed", { text = text })
 end
 
 local function find_player(text: string, executor: Player, tiers: { Tier }, random: boolean): types.Result<Player>
@@ -123,17 +124,21 @@ local function find_player(text: string, executor: Player, tiers: { Tier }, rand
 	if tiers ~= fuzzy_tiers then
 		local close = match(lower, fuzzy_tiers)
 		if #close == 1 then
-			return result.error(`Player '{text}' not found. Did you mean {close[1].Name}?`)
+			return messages.err("player_suggestion", { text = text, name = close[1].Name })
 		end
 	end
 
 	return not_found(text)
 end
 
-local ME: types.SuggestionData = { text = "@me", description = "Yourself" }
-local RANDOM: types.SuggestionData = { text = "@random", description = "A random player" }
-local ALL: types.SuggestionData = { text = "@all", description = "Every player" }
-local OTHERS: types.SuggestionData = { text = "@others", description = "Every player except you" }
+local function selector(text: string, key: string): types.SuggestionData
+	return { text = text, description = messages.templates[key], description_key = key }
+end
+
+local ME = selector("@me", "me_description")
+local RANDOM = selector("@random", "random_description")
+local ALL = selector("@all", "all_description")
+local OTHERS = selector("@others", "others_description")
 
 -- usernames are inserted since they're unique, but can be found by display name
 local function player_suggestions(random: boolean, all: boolean): { types.Suggestion }

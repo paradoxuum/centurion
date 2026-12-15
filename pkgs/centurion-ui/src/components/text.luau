@@ -25,6 +25,9 @@ type Text = {
 	read rich_text: Can<boolean>?,
 	read zindex: Can<number>?,
 	read transparency: Can<number>?,
+	-- whether roblox captures and translates the text. off by default, since most
+	-- of it is either translated already or not meant to be
+	read localize: Can<boolean>?,
 
 	[number]: unknown,
 }
@@ -54,7 +57,7 @@ return function(props: Text)
 		RichText = props.rich_text,
 		ZIndex = props.zindex,
 
-		AutoLocalize = false,
+		AutoLocalize = props.localize or false,
 		BackgroundTransparency = 1,
 
 		unpack(props),

@@ -1,4 +1,5 @@
 local argument = require("./.")
+local messages = require("../messages")
 local player = require("./player")
 local result = require("../result")
 local services = require("../services")
@@ -31,11 +32,11 @@ local function is_username(text: string): boolean
 end
 
 -- doesn't look anything up, so it can't tell whether the user exists
-local function check(text: string): string?
+local function check(text: string): types.Err?
 	if is_me(text) or parse_id(text) or is_username(text) then
 		return nil
 	end
-	return `'{text}' is not a valid username or #id.`
+	return messages.err("invalid_user", { text = text })
 end
 
 local function by_id(id: number): types.Result<UserInfo>
@@ -46,7 +47,7 @@ local function by_id(id: number): types.Result<UserInfo>
 
 	local ok, name = pcall(services.Players.GetNameFromUserIdAsync, services.Players, id)
 	if not ok then
-		return result.error(`User #{id} not found.`)
+		return messages.err("user_id_not_found", { id = id })
 	end
 	local user: UserInfo = { id = id, name = name }
 	return result.success(user)
@@ -57,7 +58,7 @@ end
 local function find_user(text: string, executor: Player): types.Result<UserInfo>
 	local err = check(text)
 	if err then
-		return result.error(err)
+		return err
 	end
 
 	if is_me(text) then
@@ -79,7 +80,7 @@ local function find_user(text: string, executor: Player): types.Result<UserInfo>
 	-- this also finds previous usernames, so get the current one
 	local ok, found = pcall(services.Players.GetUserIdFromNameAsync, services.Players, text)
 	if not ok then
-		return result.error(`User '{text}' not found.`)
+		return messages.err("user_not_found", { text = text })
 	end
 
 	local res = by_id(found)

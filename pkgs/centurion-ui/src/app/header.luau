@@ -4,6 +4,7 @@ local container = require("../components/container")
 local corner = require("../components/corner")
 local flex = require("../components/flex")
 local image = require("../components/image")
+local locale = require("../locale")
 local padding = require("../components/padding")
 local preferred_input = require("../input")
 local px = require("../px")
@@ -42,7 +43,7 @@ local function key_label(key: Enum.KeyCode): string
 	return key_labels[key.Name] or key.Name
 end
 
-local function text_button(props: { order: number, label: string, on_activated: () -> () })
+local function text_button(props: { order: number, label: () -> string, on_activated: () -> () })
 	local hovered = source(false)
 
 	return create "TextButton" {
@@ -70,6 +71,34 @@ local function text_button(props: { order: number, label: string, on_activated: 
 			weight = Enum.FontWeight.Bold,
 		},
 	}
+end
+
+-- the close hint's text before (1) or after (2) its key. the key is drawn as a
+-- keycap or an icon rather than text, and where it goes depends on the language
+local function close_hint_text(order: number, part: number)
+	local function label(): string
+		local hint = locale.tr("close_hint")
+		local first, last = hint:find("{key}", 1, true)
+		if not first or not last then
+			return if part == 2 then hint else ""
+		end
+
+		local side = if part == 1 then hint:sub(1, first - 1) else hint:sub(last + 1)
+		return (side:gsub("^%s*(.-)%s*$", "%1"))
+	end
+
+	-- an empty label would still leave a gap
+	return show(function()
+		return label() ~= ""
+	end, function()
+		return text {
+			auto = "XY",
+			order = order,
+			text = label,
+			text_size = px(state.subtext_size),
+			text_style = "subtext",
+		}
+	end)
 end
 
 local function header(props: Header)
@@ -136,7 +165,13 @@ local function header(props: Header)
 
 			-- only shown while there's something to clear
 			show(show_clear, function()
-				return text_button { order = 1, label = "Clear", on_activated = props.on_clear }
+				return text_button {
+					order = 1,
+					label = function()
+						return locale.tr("clear")
+					end,
+					on_activated = props.on_clear,
+				}
 			end),
 
 			-- vertical rule between the clear button and the close hint or button
@@ -161,15 +196,17 @@ local function header(props: Header)
 
 					flex():column():vertical("center"):gap(4),
 
+					close_hint_text(1, 1),
+
 					-- gamepads close with B rather than an activation key
 					show(function()
 						return input() == Enum.PreferredInput.Gamepad
 					end, function()
-						return button_icon { key = Enum.KeyCode.ButtonB, order = 1 }
+						return button_icon { key = Enum.KeyCode.ButtonB, order = 2 }
 					end, function()
 						return background {
 							auto = "XY",
-							order = 1,
+							order = 2,
 							color = function()
 								return state.theme().surface
 							end,
@@ -188,18 +225,18 @@ local function header(props: Header)
 						}
 					end),
 
-					text {
-						auto = "XY",
-						order = 2,
-						text = "to close",
-						text_size = px(state.subtext_size),
-						text_style = "subtext",
-					},
+					close_hint_text(3, 2),
 				}
 			end),
 
 			show(show_close, function()
-				return text_button { order = 4, label = "Close", on_activated = props.on_close }
+				return text_button {
+					order = 4,
+					label = function()
+						return locale.tr("close")
+					end,
+					on_activated = props.on_close,
+				}
 			end),
 		},
 	}

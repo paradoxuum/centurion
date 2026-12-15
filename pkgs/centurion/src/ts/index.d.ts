@@ -3,6 +3,8 @@ declare const argumentValue: unique symbol;
 export interface SuggestionData {
 	text: string;
 	description?: string;
+	/** Identifies the description, so that a UI can show it in another language. */
+	description_key?: string;
 	/** Other names the input is matched against, e.g. a player's display name. */
 	aliases?: string[];
 }
@@ -48,9 +50,15 @@ export interface Ok<T> {
 	value: T;
 }
 
+/** What fills in an error's text. An error can be about another one, such as the reason a value is invalid. */
+export type ErrorParams = { [name: string]: string | number | Err };
+
 export interface Err {
 	success: false;
 	error: string;
+	/** Identifies the framework's own errors, so that they can be translated. */
+	key?: string;
+	params?: ErrorParams;
 }
 
 export type Result<T> = Ok<T> | Err;
@@ -59,6 +67,9 @@ export interface Response {
 	success: boolean;
 	message: string;
 	timestamp: number;
+	/** Set on errors from the framework, like on `Err`. */
+	key?: string;
+	params?: ErrorParams;
 }
 
 export interface ExecutionContext {
@@ -108,7 +119,7 @@ export interface SingleArgumentType<T, O = unknown> {
 	 * Used instead of `transform` while typing, for types whose transform is slow or yields. Returns an error, or
 	 * `undefined` if the text may be valid.
 	 */
-	check?: (text: string, executor: Player, arg: Argument<unknown, O>) => string | undefined;
+	check?: (text: string, executor: Player, arg: Argument<unknown, O>) => string | Err | undefined;
 }
 
 export interface ListArgumentType<T, O = unknown> {
@@ -120,7 +131,7 @@ export interface ListArgumentType<T, O = unknown> {
 		arg: Argument<unknown, O>,
 		context: SuggestionContext,
 	) => Suggestion[] | undefined;
-	check?: (text: string[], executor: Player, arg: Argument<unknown, O>) => string | undefined;
+	check?: (text: string[], executor: Player, arg: Argument<unknown, O>) => string | Err | undefined;
 }
 
 export type ArgumentType<T> = SingleArgumentType<T> | ListArgumentType<T>;

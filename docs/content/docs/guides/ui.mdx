@@ -94,6 +94,9 @@ CenturionUI.configure({
 | `width` | `UDim` | Width of the terminal window |
 | `display_order` | `number` | `DisplayOrder` of the terminal's `ScreenGui` (default: 1000) |
 | `format_date` | `(log) -> string` | Custom timestamp formatter for log entries |
+| `locale` | `string` | Locale to use instead of the player's own |
+| `translations` | `Translations` | Adds or overrides translations of the terminal's text and Centurion's errors |
+| `auto_localize` | `boolean` | Let Roblox translate your commands' descriptions (default: true) |
 
 ## Built-in Commands
 
@@ -248,6 +251,74 @@ The console keyboard covers the whole screen, so suggestions show once it's conf
 | B / Circle | Close the terminal |
 
 Activation keys default to `F2`, so console players need another way to open the terminal. Either add a gamepad button to `activation_keys`, or call `open()` / `toggle()` from your own input handling.
+
+## Languages
+
+The terminal's own text and Centurion's errors are shown in the player's language, falling back to English. Chinese (Simplified and Traditional), English, French, German, Indonesian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Thai and Turkish are built in.
+
+The language comes from the player's Roblox account. If they choose a different one for your experience, the terminal switches to it. The exception is English chosen before the terminal was mounted, which can't be told apart from an experience without translations, so the account's language is kept.
+
+To try another language in Studio, choose a locale in the [Player Emulator](https://create.roblox.com/docs/studio/testing-modes) and start a playtest.
+
+Use `translations` to add a language or change the built-in text. Strings you leave out fall back to the built-in ones, so you only need the ones you want to change.
+
+<CodeBlockTabs groupId="lang" defaultValue="luau" persist>
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="luau">Luau</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="ts">TypeScript</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="luau">
+```lua
+centurion_ui.configure({
+    translations = {
+        -- Every Italian locale
+        it = {
+            placeholder = "Scrivi un comando",
+            running = "Esecuzione di {command}...",
+        },
+        -- Only Brazilian Portuguese
+        ["pt-br"] = {
+            clear = "Apagar",
+        },
+    },
+})
+```
+  </CodeBlockTab>
+  <CodeBlockTab value="ts">
+```ts
+CenturionUI.configure({
+    translations: {
+        // Every Italian locale
+        it: {
+            placeholder: "Scrivi un comando",
+            running: "Esecuzione di {command}...",
+        },
+        // Only Brazilian Portuguese
+        "pt-br": {
+            clear: "Apagar",
+        },
+    },
+});
+```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+See the [reference](/docs/reference/centurion-ui#translations) for every string. To use one language for everyone, set `locale`, e.g. `configure({ locale = "en-us" })`.
+
+Command names, and your commands' replies and errors, are shown as they are.
+
+### Your Descriptions
+
+Roblox can translate the descriptions of your commands and their arguments for you, with its [automatic translation](https://create.roblox.com/docs/production/localization/automatic-translations). In your experience's localization settings, turn on:
+
+1. **Automatic text capture**, which adds text to your localization table as players see it.
+2. **Automatic translation** for the languages you want.
+
+A description has to be shown once to be captured, so players see the original until it's been translated. For commands few players can use, capture them yourself: start Automatic Text Capture in Studio, then look through your commands in the terminal. You can correct a translation, or write your own, in the localization table.
+
+The terminal only offers Roblox these descriptions, so what players type, command output and player names don't end up in your table. Descriptions stay as they are when `locale` is set, since Roblox always translates to the player's own language.
+
+To keep your descriptions out of the table, e.g. for internal commands or to save translation quota, use `configure({ auto_localize = false })`. The built-in translations still apply.
 
 ## Custom Log Timestamps
 

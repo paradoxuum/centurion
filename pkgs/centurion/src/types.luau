@@ -26,6 +26,8 @@ export type CommandBuilder<T...> = {
 export type SuggestionData = {
 	text: string,
 	description: string?,
+	-- identifies the description, so that a ui can show it in another language
+	description_key: string?,
 	-- other names the input is matched against, e.g. a player's display name
 	aliases: { string }?,
 }
@@ -57,14 +59,14 @@ export type SingleArgumentType<T = unknown> = {
 	transform: (text: string, executor: Player, arg: Argument) -> Result<T>,
 	suggestions: ((text: string, executor: Player, arg: Argument, context: SuggestionContext) -> SuggestionList)?,
 	-- used instead of `transform` while typing. returns an error, or nil if the text may be valid
-	check: ((text: string, executor: Player, arg: Argument) -> string?)?,
+	check: ((text: string, executor: Player, arg: Argument) -> (string | Err)?)?,
 }
 
 export type ListArgumentType<T = unknown> = {
 	kind: "list",
 	transform: (text: { string }, executor: Player, arg: Argument) -> Result<T>,
 	suggestions: ((text: string, executor: Player, arg: Argument, context: SuggestionContext) -> SuggestionList)?,
-	check: ((text: { string }, executor: Player, arg: Argument) -> string?)?,
+	check: ((text: { string }, executor: Player, arg: Argument) -> (string | Err)?)?,
 }
 
 export type ArgumentType<T = unknown> = SingleArgumentType<T> | ListArgumentType<T>
@@ -95,6 +97,9 @@ export type Response = {
 	success: boolean,
 	message: string,
 	timestamp: number,
+	-- set on errors from the framework, see `Err`
+	key: string?,
+	params: ErrorParams?,
 }
 
 export type Ok<T = unknown> = {
@@ -102,9 +107,16 @@ export type Ok<T = unknown> = {
 	read value: T,
 }
 
+-- what fills in an error's text. an error can be about another one, such as the
+-- reason a value is invalid
+export type ErrorParams = { read [string]: string | number | Err }
+
 export type Err = {
 	success: false,
 	read error: string,
+	-- identifies the framework's own errors, so that they can be translated
+	read key: string?,
+	read params: ErrorParams?,
 }
 
 export type Result<T = unknown> = Ok<T> | Err

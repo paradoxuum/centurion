@@ -2,6 +2,7 @@ local command = require("./command")
 local context = require("./context")
 local limit = require("./limit")
 local log = require("./log")
+local messages = require("./messages")
 local permission = require("./permission")
 local resolve = require("./resolve")
 local services = require("./services")
@@ -413,13 +414,13 @@ local function network_server()
 		server_remotes.SyncState.Fire(player, payload :: any)
 	end)
 
-	server_remotes.Execute.SetCallback(function(player, cmd, args, input): types.ExecutionContext
+	server_remotes.Execute.SetCallback(function(player, cmd, args, input)
 		local err = limit.check(player, cmd, args, input)
 		if err then
 			-- don't echo the rejected arguments or input back to the client
 			local ctx = context(player, if limit.check_name(cmd) then cmd else "", {}, "")
-			ctx.error(err)
-			return ctx
+			messages.respond(ctx, err)
+			return ctx :: any
 		end
 
 		-- fall back to the input rebuilt from `cmd` and `args`
@@ -446,8 +447,8 @@ local function network_server()
 		})
 
 		local ctx = context(player, cmd, args or {}, input)
-		ctx.error("Failed to execute command.")
-		return ctx
+		messages.respond(ctx, messages.err("execute_failed"))
+		return ctx :: any
 	end)
 end
 

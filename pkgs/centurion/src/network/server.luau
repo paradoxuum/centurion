@@ -177,15 +177,6 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	player_map[player] = nil
 end)
-export type SyncData = ({
-	["kind"]: "command",
-	["data"]: ({
-		["description"]: ((string)?),
-		["arguments"]: ((unknown)),
-	}),
-} | {
-	["kind"]: "none",
-})
 export type ExecutionContext = ({
 	["executor"]: (Player),
 	["command"]: (string),
@@ -195,12 +186,19 @@ export type ExecutionContext = ({
 		["success"]: (boolean),
 		["message"]: (string),
 		["timestamp"]: (number),
+		["key"]: ((string)?),
+		["params"]: ((unknown)),
 	})?),
 })
-export type Command = ({
-	["description"]: ((string)?),
-	["arguments"]: ((unknown)),
-})
+export type SyncMap = ({ [(string)]: ({
+	["kind"]: "command",
+	["data"]: ({
+		["description"]: ((string)?),
+		["arguments"]: ((unknown)),
+	}),
+} | {
+	["kind"]: "none",
+}) })
 export type SyncPayload = ({
 	["type"]: "init",
 	["data"]: ({ [(string)]: ({
@@ -224,7 +222,7 @@ export type SyncPayload = ({
 		["kind"]: "none",
 	}) }),
 })
-export type SyncMap = ({ [(string)]: ({
+export type SyncData = ({
 	["kind"]: "command",
 	["data"]: ({
 		["description"]: ((string)?),
@@ -232,7 +230,11 @@ export type SyncMap = ({ [(string)]: ({
 	}),
 } | {
 	["kind"]: "none",
-}) })
+})
+export type Command = ({
+	["description"]: ((string)?),
+	["arguments"]: ((unknown)),
+})
 
 local function SendEvents()
 	for player, outgoing in player_map do
@@ -335,6 +337,18 @@ reliable.OnServerEvent:Connect(function(player, buff, inst)
 						buffer.writestring(outgoing_buff, outgoing_apos, ret_1["response"]["message"], len_9)
 						alloc(4)
 						buffer.writeu32(outgoing_buff, outgoing_apos, ret_1["response"]["timestamp"])
+						if ret_1["response"]["key"] ~= nil then
+							bool_2 = bit32.bor(bool_2, 0b0000000000000100)
+							local len_10 = #ret_1["response"]["key"]
+							alloc(2)
+							buffer.writeu16(outgoing_buff, outgoing_apos, len_10)
+							alloc(len_10)
+							buffer.writestring(outgoing_buff, outgoing_apos, ret_1["response"]["key"], len_10)
+						end
+						if ret_1["response"]["params"] ~= nil then
+							bool_2 = bit32.bor(bool_2, 0b0000000000001000)
+							table.insert(outgoing_inst, ret_1["response"]["params"])
+						end
 					end
 					buffer.writeu8(outgoing_buff, bool_2_pos_1, bool_2)
 					player_map[player_2] = save()
@@ -382,28 +396,28 @@ local returns = {
 			if Value["type"] == "init" then
 				bool_3 = bit32.bor(bool_3, 0b0000000000000001)
 				local len_pos_1
-				local len_10 = 0
+				local len_11 = 0
 				for k_1, v_1 in Value["data"] do
-					if len_10 == 0 then
+					if len_11 == 0 then
 						len_pos_1 = alloc(2)
 					end
 					local bool_4 = 0
 					local bool_4_pos_1 = alloc(1)
-					len_10 = len_10 + 1
-					local len_11 = #k_1
+					len_11 = len_11 + 1
+					local len_12 = #k_1
 					alloc(2)
-					buffer.writeu16(outgoing_buff, outgoing_apos, len_11)
-					alloc(len_11)
-					buffer.writestring(outgoing_buff, outgoing_apos, k_1, len_11)
+					buffer.writeu16(outgoing_buff, outgoing_apos, len_12)
+					alloc(len_12)
+					buffer.writestring(outgoing_buff, outgoing_apos, k_1, len_12)
 					if v_1["kind"] == "command" then
 						bool_4 = bit32.bor(bool_4, 0b0000000000000001)
 						if v_1["data"]["description"] ~= nil then
 							bool_4 = bit32.bor(bool_4, 0b0000000000000010)
-							local len_12 = #v_1["data"]["description"]
+							local len_13 = #v_1["data"]["description"]
 							alloc(2)
-							buffer.writeu16(outgoing_buff, outgoing_apos, len_12)
-							alloc(len_12)
-							buffer.writestring(outgoing_buff, outgoing_apos, v_1["data"]["description"], len_12)
+							buffer.writeu16(outgoing_buff, outgoing_apos, len_13)
+							alloc(len_13)
+							buffer.writestring(outgoing_buff, outgoing_apos, v_1["data"]["description"], len_13)
 						end
 						if v_1["data"]["arguments"] ~= nil then
 							bool_4 = bit32.bor(bool_4, 0b0000000000000100)
@@ -417,35 +431,35 @@ local returns = {
 					buffer.writeu8(outgoing_buff, bool_4_pos_1, bool_4)
 				end
 				if len_pos_1 then
-					buffer.writeu16(outgoing_buff, len_pos_1, len_10 - 1)
+					buffer.writeu16(outgoing_buff, len_pos_1, len_11 - 1)
 				else
 					bool_3 = bit32.bor(bool_3, 0b0000000000000010)
 				end
 			elseif Value["type"] == "patch" then
 				local _
 				local len_pos_2
-				local len_13 = 0
+				local len_14 = 0
 				for k_2, v_2 in Value["data"] do
-					if len_13 == 0 then
+					if len_14 == 0 then
 						len_pos_2 = alloc(2)
 					end
 					local bool_5 = 0
 					local bool_5_pos_1 = alloc(1)
-					len_13 = len_13 + 1
-					local len_14 = #k_2
+					len_14 = len_14 + 1
+					local len_15 = #k_2
 					alloc(2)
-					buffer.writeu16(outgoing_buff, outgoing_apos, len_14)
-					alloc(len_14)
-					buffer.writestring(outgoing_buff, outgoing_apos, k_2, len_14)
+					buffer.writeu16(outgoing_buff, outgoing_apos, len_15)
+					alloc(len_15)
+					buffer.writestring(outgoing_buff, outgoing_apos, k_2, len_15)
 					if v_2["kind"] == "command" then
 						bool_5 = bit32.bor(bool_5, 0b0000000000000001)
 						if v_2["data"]["description"] ~= nil then
 							bool_5 = bit32.bor(bool_5, 0b0000000000000010)
-							local len_15 = #v_2["data"]["description"]
+							local len_16 = #v_2["data"]["description"]
 							alloc(2)
-							buffer.writeu16(outgoing_buff, outgoing_apos, len_15)
-							alloc(len_15)
-							buffer.writestring(outgoing_buff, outgoing_apos, v_2["data"]["description"], len_15)
+							buffer.writeu16(outgoing_buff, outgoing_apos, len_16)
+							alloc(len_16)
+							buffer.writestring(outgoing_buff, outgoing_apos, v_2["data"]["description"], len_16)
 						end
 						if v_2["data"]["arguments"] ~= nil then
 							bool_5 = bit32.bor(bool_5, 0b0000000000000100)
@@ -459,7 +473,7 @@ local returns = {
 					buffer.writeu8(outgoing_buff, bool_5_pos_1, bool_5)
 				end
 				if len_pos_2 then
-					buffer.writeu16(outgoing_buff, len_pos_2, len_13 - 1)
+					buffer.writeu16(outgoing_buff, len_pos_2, len_14 - 1)
 				else
 					bool_3 = bit32.bor(bool_3, 0b0000000000000100)
 				end
@@ -500,28 +514,28 @@ local returns = {
 			if Value["type"] == "init" then
 				bool_6 = bit32.bor(bool_6, 0b0000000000000001)
 				local len_pos_3
-				local len_16 = 0
+				local len_17 = 0
 				for k_3, v_3 in Value["data"] do
-					if len_16 == 0 then
+					if len_17 == 0 then
 						len_pos_3 = alloc(2)
 					end
 					local bool_7 = 0
 					local bool_7_pos_1 = alloc(1)
-					len_16 = len_16 + 1
-					local len_17 = #k_3
+					len_17 = len_17 + 1
+					local len_18 = #k_3
 					alloc(2)
-					buffer.writeu16(outgoing_buff, outgoing_apos, len_17)
-					alloc(len_17)
-					buffer.writestring(outgoing_buff, outgoing_apos, k_3, len_17)
+					buffer.writeu16(outgoing_buff, outgoing_apos, len_18)
+					alloc(len_18)
+					buffer.writestring(outgoing_buff, outgoing_apos, k_3, len_18)
 					if v_3["kind"] == "command" then
 						bool_7 = bit32.bor(bool_7, 0b0000000000000001)
 						if v_3["data"]["description"] ~= nil then
 							bool_7 = bit32.bor(bool_7, 0b0000000000000010)
-							local len_18 = #v_3["data"]["description"]
+							local len_19 = #v_3["data"]["description"]
 							alloc(2)
-							buffer.writeu16(outgoing_buff, outgoing_apos, len_18)
-							alloc(len_18)
-							buffer.writestring(outgoing_buff, outgoing_apos, v_3["data"]["description"], len_18)
+							buffer.writeu16(outgoing_buff, outgoing_apos, len_19)
+							alloc(len_19)
+							buffer.writestring(outgoing_buff, outgoing_apos, v_3["data"]["description"], len_19)
 						end
 						if v_3["data"]["arguments"] ~= nil then
 							bool_7 = bit32.bor(bool_7, 0b0000000000000100)
@@ -535,35 +549,35 @@ local returns = {
 					buffer.writeu8(outgoing_buff, bool_7_pos_1, bool_7)
 				end
 				if len_pos_3 then
-					buffer.writeu16(outgoing_buff, len_pos_3, len_16 - 1)
+					buffer.writeu16(outgoing_buff, len_pos_3, len_17 - 1)
 				else
 					bool_6 = bit32.bor(bool_6, 0b0000000000000010)
 				end
 			elseif Value["type"] == "patch" then
 				local _
 				local len_pos_4
-				local len_19 = 0
+				local len_20 = 0
 				for k_4, v_4 in Value["data"] do
-					if len_19 == 0 then
+					if len_20 == 0 then
 						len_pos_4 = alloc(2)
 					end
 					local bool_8 = 0
 					local bool_8_pos_1 = alloc(1)
-					len_19 = len_19 + 1
-					local len_20 = #k_4
+					len_20 = len_20 + 1
+					local len_21 = #k_4
 					alloc(2)
-					buffer.writeu16(outgoing_buff, outgoing_apos, len_20)
-					alloc(len_20)
-					buffer.writestring(outgoing_buff, outgoing_apos, k_4, len_20)
+					buffer.writeu16(outgoing_buff, outgoing_apos, len_21)
+					alloc(len_21)
+					buffer.writestring(outgoing_buff, outgoing_apos, k_4, len_21)
 					if v_4["kind"] == "command" then
 						bool_8 = bit32.bor(bool_8, 0b0000000000000001)
 						if v_4["data"]["description"] ~= nil then
 							bool_8 = bit32.bor(bool_8, 0b0000000000000010)
-							local len_21 = #v_4["data"]["description"]
+							local len_22 = #v_4["data"]["description"]
 							alloc(2)
-							buffer.writeu16(outgoing_buff, outgoing_apos, len_21)
-							alloc(len_21)
-							buffer.writestring(outgoing_buff, outgoing_apos, v_4["data"]["description"], len_21)
+							buffer.writeu16(outgoing_buff, outgoing_apos, len_22)
+							alloc(len_22)
+							buffer.writestring(outgoing_buff, outgoing_apos, v_4["data"]["description"], len_22)
 						end
 						if v_4["data"]["arguments"] ~= nil then
 							bool_8 = bit32.bor(bool_8, 0b0000000000000100)
@@ -577,7 +591,7 @@ local returns = {
 					buffer.writeu8(outgoing_buff, bool_8_pos_1, bool_8)
 				end
 				if len_pos_4 then
-					buffer.writeu16(outgoing_buff, len_pos_4, len_19 - 1)
+					buffer.writeu16(outgoing_buff, len_pos_4, len_20 - 1)
 				else
 					bool_6 = bit32.bor(bool_6, 0b0000000000000100)
 				end
@@ -625,28 +639,28 @@ local returns = {
 			if Value["type"] == "init" then
 				bool_9 = bit32.bor(bool_9, 0b0000000000000001)
 				local len_pos_5
-				local len_22 = 0
+				local len_23 = 0
 				for k_5, v_5 in Value["data"] do
-					if len_22 == 0 then
+					if len_23 == 0 then
 						len_pos_5 = alloc(2)
 					end
 					local bool_10 = 0
 					local bool_10_pos_1 = alloc(1)
-					len_22 = len_22 + 1
-					local len_23 = #k_5
+					len_23 = len_23 + 1
+					local len_24 = #k_5
 					alloc(2)
-					buffer.writeu16(outgoing_buff, outgoing_apos, len_23)
-					alloc(len_23)
-					buffer.writestring(outgoing_buff, outgoing_apos, k_5, len_23)
+					buffer.writeu16(outgoing_buff, outgoing_apos, len_24)
+					alloc(len_24)
+					buffer.writestring(outgoing_buff, outgoing_apos, k_5, len_24)
 					if v_5["kind"] == "command" then
 						bool_10 = bit32.bor(bool_10, 0b0000000000000001)
 						if v_5["data"]["description"] ~= nil then
 							bool_10 = bit32.bor(bool_10, 0b0000000000000010)
-							local len_24 = #v_5["data"]["description"]
+							local len_25 = #v_5["data"]["description"]
 							alloc(2)
-							buffer.writeu16(outgoing_buff, outgoing_apos, len_24)
-							alloc(len_24)
-							buffer.writestring(outgoing_buff, outgoing_apos, v_5["data"]["description"], len_24)
+							buffer.writeu16(outgoing_buff, outgoing_apos, len_25)
+							alloc(len_25)
+							buffer.writestring(outgoing_buff, outgoing_apos, v_5["data"]["description"], len_25)
 						end
 						if v_5["data"]["arguments"] ~= nil then
 							bool_10 = bit32.bor(bool_10, 0b0000000000000100)
@@ -660,35 +674,35 @@ local returns = {
 					buffer.writeu8(outgoing_buff, bool_10_pos_1, bool_10)
 				end
 				if len_pos_5 then
-					buffer.writeu16(outgoing_buff, len_pos_5, len_22 - 1)
+					buffer.writeu16(outgoing_buff, len_pos_5, len_23 - 1)
 				else
 					bool_9 = bit32.bor(bool_9, 0b0000000000000010)
 				end
 			elseif Value["type"] == "patch" then
 				local _
 				local len_pos_6
-				local len_25 = 0
+				local len_26 = 0
 				for k_6, v_6 in Value["data"] do
-					if len_25 == 0 then
+					if len_26 == 0 then
 						len_pos_6 = alloc(2)
 					end
 					local bool_11 = 0
 					local bool_11_pos_1 = alloc(1)
-					len_25 = len_25 + 1
-					local len_26 = #k_6
+					len_26 = len_26 + 1
+					local len_27 = #k_6
 					alloc(2)
-					buffer.writeu16(outgoing_buff, outgoing_apos, len_26)
-					alloc(len_26)
-					buffer.writestring(outgoing_buff, outgoing_apos, k_6, len_26)
+					buffer.writeu16(outgoing_buff, outgoing_apos, len_27)
+					alloc(len_27)
+					buffer.writestring(outgoing_buff, outgoing_apos, k_6, len_27)
 					if v_6["kind"] == "command" then
 						bool_11 = bit32.bor(bool_11, 0b0000000000000001)
 						if v_6["data"]["description"] ~= nil then
 							bool_11 = bit32.bor(bool_11, 0b0000000000000010)
-							local len_27 = #v_6["data"]["description"]
+							local len_28 = #v_6["data"]["description"]
 							alloc(2)
-							buffer.writeu16(outgoing_buff, outgoing_apos, len_27)
-							alloc(len_27)
-							buffer.writestring(outgoing_buff, outgoing_apos, v_6["data"]["description"], len_27)
+							buffer.writeu16(outgoing_buff, outgoing_apos, len_28)
+							alloc(len_28)
+							buffer.writestring(outgoing_buff, outgoing_apos, v_6["data"]["description"], len_28)
 						end
 						if v_6["data"]["arguments"] ~= nil then
 							bool_11 = bit32.bor(bool_11, 0b0000000000000100)
@@ -702,7 +716,7 @@ local returns = {
 					buffer.writeu8(outgoing_buff, bool_11_pos_1, bool_11)
 				end
 				if len_pos_6 then
-					buffer.writeu16(outgoing_buff, len_pos_6, len_25 - 1)
+					buffer.writeu16(outgoing_buff, len_pos_6, len_26 - 1)
 				else
 					bool_9 = bit32.bor(bool_9, 0b0000000000000100)
 				end
@@ -752,28 +766,28 @@ local returns = {
 			if Value["type"] == "init" then
 				bool_12 = bit32.bor(bool_12, 0b0000000000000001)
 				local len_pos_7
-				local len_28 = 0
+				local len_29 = 0
 				for k_7, v_7 in Value["data"] do
-					if len_28 == 0 then
+					if len_29 == 0 then
 						len_pos_7 = alloc(2)
 					end
 					local bool_13 = 0
 					local bool_13_pos_1 = alloc(1)
-					len_28 = len_28 + 1
-					local len_29 = #k_7
+					len_29 = len_29 + 1
+					local len_30 = #k_7
 					alloc(2)
-					buffer.writeu16(outgoing_buff, outgoing_apos, len_29)
-					alloc(len_29)
-					buffer.writestring(outgoing_buff, outgoing_apos, k_7, len_29)
+					buffer.writeu16(outgoing_buff, outgoing_apos, len_30)
+					alloc(len_30)
+					buffer.writestring(outgoing_buff, outgoing_apos, k_7, len_30)
 					if v_7["kind"] == "command" then
 						bool_13 = bit32.bor(bool_13, 0b0000000000000001)
 						if v_7["data"]["description"] ~= nil then
 							bool_13 = bit32.bor(bool_13, 0b0000000000000010)
-							local len_30 = #v_7["data"]["description"]
+							local len_31 = #v_7["data"]["description"]
 							alloc(2)
-							buffer.writeu16(outgoing_buff, outgoing_apos, len_30)
-							alloc(len_30)
-							buffer.writestring(outgoing_buff, outgoing_apos, v_7["data"]["description"], len_30)
+							buffer.writeu16(outgoing_buff, outgoing_apos, len_31)
+							alloc(len_31)
+							buffer.writestring(outgoing_buff, outgoing_apos, v_7["data"]["description"], len_31)
 						end
 						if v_7["data"]["arguments"] ~= nil then
 							bool_13 = bit32.bor(bool_13, 0b0000000000000100)
@@ -787,35 +801,35 @@ local returns = {
 					buffer.writeu8(outgoing_buff, bool_13_pos_1, bool_13)
 				end
 				if len_pos_7 then
-					buffer.writeu16(outgoing_buff, len_pos_7, len_28 - 1)
+					buffer.writeu16(outgoing_buff, len_pos_7, len_29 - 1)
 				else
 					bool_12 = bit32.bor(bool_12, 0b0000000000000010)
 				end
 			elseif Value["type"] == "patch" then
 				local _
 				local len_pos_8
-				local len_31 = 0
+				local len_32 = 0
 				for k_8, v_8 in Value["data"] do
-					if len_31 == 0 then
+					if len_32 == 0 then
 						len_pos_8 = alloc(2)
 					end
 					local bool_14 = 0
 					local bool_14_pos_1 = alloc(1)
-					len_31 = len_31 + 1
-					local len_32 = #k_8
+					len_32 = len_32 + 1
+					local len_33 = #k_8
 					alloc(2)
-					buffer.writeu16(outgoing_buff, outgoing_apos, len_32)
-					alloc(len_32)
-					buffer.writestring(outgoing_buff, outgoing_apos, k_8, len_32)
+					buffer.writeu16(outgoing_buff, outgoing_apos, len_33)
+					alloc(len_33)
+					buffer.writestring(outgoing_buff, outgoing_apos, k_8, len_33)
 					if v_8["kind"] == "command" then
 						bool_14 = bit32.bor(bool_14, 0b0000000000000001)
 						if v_8["data"]["description"] ~= nil then
 							bool_14 = bit32.bor(bool_14, 0b0000000000000010)
-							local len_33 = #v_8["data"]["description"]
+							local len_34 = #v_8["data"]["description"]
 							alloc(2)
-							buffer.writeu16(outgoing_buff, outgoing_apos, len_33)
-							alloc(len_33)
-							buffer.writestring(outgoing_buff, outgoing_apos, v_8["data"]["description"], len_33)
+							buffer.writeu16(outgoing_buff, outgoing_apos, len_34)
+							alloc(len_34)
+							buffer.writestring(outgoing_buff, outgoing_apos, v_8["data"]["description"], len_34)
 						end
 						if v_8["data"]["arguments"] ~= nil then
 							bool_14 = bit32.bor(bool_14, 0b0000000000000100)
@@ -829,7 +843,7 @@ local returns = {
 					buffer.writeu8(outgoing_buff, bool_14_pos_1, bool_14)
 				end
 				if len_pos_8 then
-					buffer.writeu16(outgoing_buff, len_pos_8, len_31 - 1)
+					buffer.writeu16(outgoing_buff, len_pos_8, len_32 - 1)
 				else
 					bool_12 = bit32.bor(bool_12, 0b0000000000000100)
 				end
@@ -877,28 +891,28 @@ local returns = {
 			if Value["type"] == "init" then
 				bool_15 = bit32.bor(bool_15, 0b0000000000000001)
 				local len_pos_9
-				local len_34 = 0
+				local len_35 = 0
 				for k_9, v_9 in Value["data"] do
-					if len_34 == 0 then
+					if len_35 == 0 then
 						len_pos_9 = alloc(2)
 					end
 					local bool_16 = 0
 					local bool_16_pos_1 = alloc(1)
-					len_34 = len_34 + 1
-					local len_35 = #k_9
+					len_35 = len_35 + 1
+					local len_36 = #k_9
 					alloc(2)
-					buffer.writeu16(outgoing_buff, outgoing_apos, len_35)
-					alloc(len_35)
-					buffer.writestring(outgoing_buff, outgoing_apos, k_9, len_35)
+					buffer.writeu16(outgoing_buff, outgoing_apos, len_36)
+					alloc(len_36)
+					buffer.writestring(outgoing_buff, outgoing_apos, k_9, len_36)
 					if v_9["kind"] == "command" then
 						bool_16 = bit32.bor(bool_16, 0b0000000000000001)
 						if v_9["data"]["description"] ~= nil then
 							bool_16 = bit32.bor(bool_16, 0b0000000000000010)
-							local len_36 = #v_9["data"]["description"]
+							local len_37 = #v_9["data"]["description"]
 							alloc(2)
-							buffer.writeu16(outgoing_buff, outgoing_apos, len_36)
-							alloc(len_36)
-							buffer.writestring(outgoing_buff, outgoing_apos, v_9["data"]["description"], len_36)
+							buffer.writeu16(outgoing_buff, outgoing_apos, len_37)
+							alloc(len_37)
+							buffer.writestring(outgoing_buff, outgoing_apos, v_9["data"]["description"], len_37)
 						end
 						if v_9["data"]["arguments"] ~= nil then
 							bool_16 = bit32.bor(bool_16, 0b0000000000000100)
@@ -912,35 +926,35 @@ local returns = {
 					buffer.writeu8(outgoing_buff, bool_16_pos_1, bool_16)
 				end
 				if len_pos_9 then
-					buffer.writeu16(outgoing_buff, len_pos_9, len_34 - 1)
+					buffer.writeu16(outgoing_buff, len_pos_9, len_35 - 1)
 				else
 					bool_15 = bit32.bor(bool_15, 0b0000000000000010)
 				end
 			elseif Value["type"] == "patch" then
 				local _
 				local len_pos_10
-				local len_37 = 0
+				local len_38 = 0
 				for k_10, v_10 in Value["data"] do
-					if len_37 == 0 then
+					if len_38 == 0 then
 						len_pos_10 = alloc(2)
 					end
 					local bool_17 = 0
 					local bool_17_pos_1 = alloc(1)
-					len_37 = len_37 + 1
-					local len_38 = #k_10
+					len_38 = len_38 + 1
+					local len_39 = #k_10
 					alloc(2)
-					buffer.writeu16(outgoing_buff, outgoing_apos, len_38)
-					alloc(len_38)
-					buffer.writestring(outgoing_buff, outgoing_apos, k_10, len_38)
+					buffer.writeu16(outgoing_buff, outgoing_apos, len_39)
+					alloc(len_39)
+					buffer.writestring(outgoing_buff, outgoing_apos, k_10, len_39)
 					if v_10["kind"] == "command" then
 						bool_17 = bit32.bor(bool_17, 0b0000000000000001)
 						if v_10["data"]["description"] ~= nil then
 							bool_17 = bit32.bor(bool_17, 0b0000000000000010)
-							local len_39 = #v_10["data"]["description"]
+							local len_40 = #v_10["data"]["description"]
 							alloc(2)
-							buffer.writeu16(outgoing_buff, outgoing_apos, len_39)
-							alloc(len_39)
-							buffer.writestring(outgoing_buff, outgoing_apos, v_10["data"]["description"], len_39)
+							buffer.writeu16(outgoing_buff, outgoing_apos, len_40)
+							alloc(len_40)
+							buffer.writestring(outgoing_buff, outgoing_apos, v_10["data"]["description"], len_40)
 						end
 						if v_10["data"]["arguments"] ~= nil then
 							bool_17 = bit32.bor(bool_17, 0b0000000000000100)
@@ -954,7 +968,7 @@ local returns = {
 					buffer.writeu8(outgoing_buff, bool_17_pos_1, bool_17)
 				end
 				if len_pos_10 then
-					buffer.writeu16(outgoing_buff, len_pos_10, len_37 - 1)
+					buffer.writeu16(outgoing_buff, len_pos_10, len_38 - 1)
 				else
 					bool_15 = bit32.bor(bool_15, 0b0000000000000100)
 				end
@@ -990,6 +1004,8 @@ local returns = {
 				["success"]: (boolean),
 				["message"]: (string),
 				["timestamp"]: (number),
+				["key"]: ((string)?),
+				["params"]: ((unknown)),
 			})?),
 		}))): () -> ()
 			reliable_events[1] = Callback

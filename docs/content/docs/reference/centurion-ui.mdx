@@ -41,6 +41,9 @@ centurion_ui.configure(options: {
     width:               UDim?,
     display_order:       number?,
     format_date:         ((log: Log) -> string)?,
+    locale:              string?,
+    translations:        Translations?,
+    auto_localize:       boolean?,
 })
 ```
 
@@ -64,7 +67,10 @@ Updates UI configuration. All fields are optional, omitted fields keep their cur
 | `position` | `UDim2.new(0.5, 0, 0, 0)` | Position of the terminal frame. |
 | `width` | `UDim.new(0, 1000)` | Width of the terminal frame. The offset is in scaled pixels, and the terminal never grows wider than the screen. |
 | `display_order` | `1000` | `DisplayOrder` of the terminal's `ScreenGui`. |
-| `format_date` | *(built-in)* | Custom timestamp formatter for log entries. Receives a `Log` and must return a string. |
+| `format_date` | *(built-in)* | Custom timestamp formatter for log entries. Receives a `Log` and must return a string. The default follows the player's locale. |
+| `locale` | *(detected)* | Locale used for the terminal's text and timestamps, instead of the player's own, e.g. `"es-es"`. |
+| `translations` | `{}` | Strings by locale, which add to and override the built-in ones. See [`Translations`](#translations). |
+| `auto_localize` | `true` | Whether Roblox can capture and translate the descriptions of your commands and their arguments. Has no effect when `locale` is set. See [Your Descriptions](/docs/guides/ui#your-descriptions). |
 
 ---
 
@@ -197,5 +203,105 @@ type Options = {
     width:               UDim,
     position:            UDim2,
     display_order:       number,
+    locale:              string?,
+    translations:        Translations,
+    auto_localize:       boolean,
 }
 ```
+
+---
+
+### `Translations`
+
+Strings by locale. Keys ignore case, and can be a language such as `es` or a regional locale such as `pt-br`.
+
+```lua
+type Translations = { [string]: Strings }
+```
+
+Every string is optional. One that's left out is looked up in the player's locale, then its language, then English. Custom strings win over built-in ones for the same locale.
+
+Words in braces are filled in, and can go anywhere in the string.
+
+| Key | English | Used for |
+| --- | --- | --- |
+| `placeholder` | `Type a command` | Shown in the empty input |
+| `running` | `Running {command}...` | Shown in the input while a command runs |
+| `clear` | `Clear` | Header button |
+| `close` | `Close` | Header button on touch devices |
+| `close_hint` | `{key} to close` | Header hint. `{key}` is drawn as the key or button |
+| `more` | `+{count} more` | Suggestions past `max_suggestions` |
+| `hint_complete` | `complete` | Footer hint |
+| `hint_select` | `select` | Footer hint |
+| `hint_edit` | `edit` | Footer hint on gamepads |
+| `hint_run` | `run` | Footer hint |
+| `hint_close` | `close` | Footer hint on gamepads |
+| `error` | `error` | Label next to an input error |
+| `command_executed` | `Command executed` | Response of a command that doesn't reply |
+| `unknown_command` | `Unknown command` | Input error |
+| `unclosed_quote` | `Unclosed quote at position {position}` | Input error |
+| `execute_failed` | `Failed to execute command` | Response when running a command throws |
+| `clear_description` | `Clear the command history` | Description of `clear` |
+| `theme_description` | `Change the terminal theme` | Description of `theme` |
+| `theme_argument` | `The name of the theme to switch to` | Description of `theme`'s argument |
+| `theme_changed` | `Theme changed to {theme}` | Response of `theme` |
+| `theme_missing` | `Theme '{theme}' does not exist.` | Response of `theme` |
+
+#### Errors
+
+Errors from the `centurion` package can be translated too. `unknown_command` and `execute_failed` above also cover its errors of the same kind.
+
+In `invalid_value` and `invalid_list_value`, `{error}` is the reason the value is invalid, which is translated separately. A custom argument type's own error is shown as it is.
+
+| Key | English |
+| --- | --- |
+| `no_permission` | `You do not have permission to execute this command.` |
+| `not_executable` | `You cannot execute this command.` |
+| `rate_limited` | `You're running commands too quickly. Try again in a moment.` |
+| `command_too_long` | `Command name is too long (max {max} characters).` |
+| `too_many_arguments` | `Too many arguments (max {max}).` |
+| `argument_too_long` | `Argument is too long (max {max} characters).` |
+| `input_too_long` | `Input is too long (max {max} characters).` |
+| `invalid_value` | `Invalid value for '{name}': {error}` |
+| `invalid_list_value` | `Invalid value #{index} for '{name}': {error}` |
+| `missing_argument` | `Missing required argument: {name}` |
+| `expected_value` | `Expected {expected} value for '{name}', got {count}` |
+| `expected_values` | `Expected {expected} values for '{name}', got {count}` |
+| `expected_no_arguments` | `Expected no arguments, got {count}` |
+| `expected_argument` | `Expected at most {expected} argument, got {count}` |
+| `expected_arguments` | `Expected at most {expected} arguments, got {count}` |
+| `invalid_option` | `'{text}' is not a valid option` |
+| `invalid_number` | `'{text}' is not a number` |
+| `invalid_integer` | `'{text}' is not an integer` |
+| `invalid_boolean` | `'{text}' is not a boolean` |
+| `player_not_found` | `Player '{text}' not found.` |
+| `player_suggestion` | `Player '{text}' not found. Did you mean {name}?` |
+| `player_ambiguous` | `'{text}' matches more than one player: {names}.` |
+| `player_ambiguous_more` | `'{text}' matches more than one player: {names} and {count} more.` |
+| `player_not_allowed` | `'{text}' can't be used here.` |
+| `no_players` | `There are no players to choose from.` |
+| `invalid_user` | `'{text}' is not a valid username or #id.` |
+| `user_not_found` | `User '{text}' not found.` |
+| `user_id_not_found` | `User #{id} not found.` |
+| `team_not_found` | `Team '{text}' not found.` |
+| `brick_color_not_found` | `BrickColor '{text}' not found.` |
+| `invalid_hex` | `Invalid hex code: {text}` |
+| `rgb_count` | `RGB color must have exactly 3 components.` |
+| `rgb_invalid` | `All RGB components must be valid numbers.` |
+| `rgb_range` | `RGB components must be between 0 and 255.` |
+| `vector_count` | `Vector must have {count} components.` |
+| `vector_invalid` | `All vector components must be valid numbers.` |
+| `invalid_duration` | `Invalid duration format: {text}` |
+| `invalid_duration_unit` | `Invalid duration unit: {text}` |
+| `duration_too_long` | `Duration is too long: {text}` |
+
+#### Suggestions
+
+Descriptions of the suggestions for player arguments.
+
+| Key | English | Suggestion |
+| --- | --- | --- |
+| `me_description` | `Yourself` | `@me` |
+| `random_description` | `A random player` | `@random` |
+| `all_description` | `Every player` | `@all` |
+| `others_description` | `Every player except you` | `@others` |

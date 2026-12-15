@@ -30,7 +30,8 @@ return function(props: Background)
 		ZIndex = props.zindex,
 		Visible = props.visible,
 
-		AutoLocalize = false,
+		-- this would also turn it off for everything inside, so it's left to the text
+		AutoLocalize = true,
 
 		unpack(props),
 	}

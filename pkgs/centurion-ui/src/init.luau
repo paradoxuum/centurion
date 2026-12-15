@@ -2,6 +2,7 @@ local Players = game:GetService("Players")
 
 local app = require("@self/app")
 local centurion = require("./centurion")
+local locale = require("@self/locale")
 local px = require("@self/px")
 local state = require("@self/state")
 local theme = require("@self/theme")
@@ -19,6 +20,8 @@ local function mount(keys: { Enum.KeyCode }?)
 	if keys then
 		state.activation_keys(keys)
 	end
+
+	locale.detect()
 
 	vide.mount(function()
 		px.mount()
@@ -62,6 +65,12 @@ local function configure(options: types.OptionsPartial)
 	set_opt(state.header_title, options.header_title)
 	set_opt(state.header_icon, options.header_icon)
 	set_opt(state.clear_button, options.clear_button)
+
+	set_opt(state.auto_localize, options.auto_localize)
+	set_opt(locale.override, options.locale)
+	if options.translations then
+		locale.set_translations(options.translations)
+	end
 end
 
 local function clear()
@@ -93,7 +102,7 @@ end
 local function register_commands(options: { exclude: { string }?, prefix: string? }?)
 	options = options or {}
 
-	local cmd = function<T...>(name: string, cmd_data: centurion.Command<T...>)
+	local cmd = function<T...>(name: string, description: string, cmd_data: centurion.Command<T...>)
 		if options.exclude and table.find(options.exclude, name) then
 			return
 		end
@@ -102,11 +111,18 @@ local function register_commands(options: { exclude: { string }?, prefix: string
 		if options.prefix then
 			cmd_name = options.prefix .. " " .. cmd_name
 		end
+
+		-- the language can change after registering, such as once it's detected
+		vide.root(function()
+			vide.effect(function()
+				(cmd_data :: any).description = locale.tr(description)
+			end)
+		end)
+		state.built_in[cmd_data :: any] = true
 		centurion.register_command(cmd_name, cmd_data)
 	end
 
-	cmd("clear", {
-		description = "Clear the command history",
+	cmd("clear", "clear_description", {
 		callback = function()
 			clear()
 			return ""
@@ -119,20 +135,19 @@ local function register_commands(options: { exclude: { string }?, prefix: string
 	end
 
 	local centurion_theme = centurion.register_type("centurion-theme", centurion.create_enum(theme_names))
-	cmd("theme", {
-		description = "Change the terminal theme",
+	cmd("theme", "theme_description", {
 		arguments = function()
-			return centurion_theme("theme", "The name of the theme to switch to")
+			return centurion_theme("theme", locale.tr("theme_argument"))
 		end,
 		callback = function(ctx, theme_name)
 			local data = theme.themes[theme_name]
 			if not data then
-				ctx.error("Theme '" .. theme_name .. "' does not exist.")
+				ctx.error(locale.tr("theme_missing", { theme = theme_name }))
 				return
 			end
 
 			state.theme(data)
-			return `Theme changed to {theme_name}`
+			return locale.tr("theme_changed", { theme = theme_name })
 		end,
 	})
 end

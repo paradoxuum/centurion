@@ -16,6 +16,7 @@ local flex = require("./components/flex")
 local header = require("@self/header")
 local highlight = require("./analyse/highlight")
 local history = require("@self/history")
+local locale = require("./locale")
 local padding = require("./components/padding")
 local preferred_input = require("./input")
 local px = require("./px")
@@ -26,6 +27,7 @@ local suggestions = require("@self/suggestions")
 local text = require("./components/text")
 local textbox = require("./components/textbox")
 local theme = require("./theme")
+local translate = require("./locale/translate")
 local types = require("./types")
 local vide = require("../vide")
 
@@ -249,6 +251,17 @@ local function app()
 		if not response.success then
 			signal_failure()
 		end
+	end
+
+	-- logs the interface's own text rather than a command's response
+	local function log_own(command: string, success: boolean, key: string, params: centurion.ErrorParams?)
+		log(command, {
+			success = success,
+			message = translate.english(key, params),
+			key = key,
+			params = params,
+			timestamp = os.time(),
+		})
 	end
 
 	-- whether a space should follow the completed suggestion, so that the next
@@ -506,6 +519,8 @@ local function app()
 	effect(function()
 		raw_text()
 		cursor_pos()
+		-- the analysis holds the built-in commands' translated descriptions
+		locale.track()
 
 		if analysing then
 			return
@@ -578,21 +593,13 @@ local function app()
 		-- with arguments other than the ones that were meant
 		if submitted.unclosed_quote then
 			local tokens = submitted.tokens
-			log(trimmed, {
-				success = false,
-				message = `Unclosed quote at position {tokens[#tokens].span.x}`,
-				timestamp = os.time(),
-			})
+			log_own(trimmed, false, "unclosed_quote", { position = tokens[#tokens].span.x })
 			return
 		end
 
 		local cmd = submitted.name
 		if not cmd then
-			log(trimmed, {
-				success = false,
-				message = "Unknown command",
-				timestamp = os.time(),
-			})
+			log_own(trimmed, false, "unknown_command")
 			return
 		end
 
@@ -605,11 +612,7 @@ local function app()
 
 		if not ok then
 			warn(`Failed to execute '{trimmed}': {result}`)
-			log(trimmed, {
-				success = false,
-				message = "Failed to execute command",
-				timestamp = os.time(),
-			})
+			log_own(trimmed, false, "execute_failed")
 			return
 		end
 
@@ -618,11 +621,7 @@ local function app()
 				log(trimmed, result.response)
 			end
 		else
-			log(trimmed, {
-				success = true,
-				message = "Command executed",
-				timestamp = os.time(),
-			})
+			log_own(trimmed, true, "command_executed")
 		end
 	end
 
@@ -912,7 +911,9 @@ local function app()
 
 			textbox {
 				placeholder = function()
-					return if busy() then `Running {executing_command()}...` else "Type a command"
+					return if busy()
+						then locale.tr("running", { command = executing_command() })
+						else locale.tr("placeholder")
 				end,
 				xalignment = Enum.TextXAlignment.Left,
 				-- the highlighted overlay draws the text, but hiding it completely would also hide the cursor

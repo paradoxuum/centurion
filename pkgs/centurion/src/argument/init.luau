@@ -1,3 +1,4 @@
+local messages = require("./messages")
 local parse = require("./parse")
 local result = require("./result")
 local types = require("./types")
@@ -37,7 +38,7 @@ local function register_type<T, O>(
 			arg: types.Argument<O>,
 			context: types.SuggestionContext
 		) -> types.SuggestionList)?,
-		check: ((text: string, executor: Player, arg: types.Argument<O>) -> string?)?,
+		check: ((text: string, executor: Player, arg: types.Argument<O>) -> (string | types.Err)?)?,
 	}
 ): types.ArgumentFn<T, O>
 	assert(arg_types[type_name] == nil, `Argument type '{type_name}' is already registered.`)
@@ -62,7 +63,7 @@ local function register_list_type<T, O>(
 			arg: types.Argument<O>,
 			context: types.SuggestionContext
 		) -> types.SuggestionList)?,
-		check: ((text: { string }, executor: Player, arg: types.Argument<O>) -> string?)?,
+		check: ((text: { string }, executor: Player, arg: types.Argument<O>) -> (string | types.Err)?)?,
 	}
 ): types.ArgumentFn<T, O>
 	assert(arg_types[type_name] == nil, `Argument type '{type_name}' is already registered.`)
@@ -80,7 +81,7 @@ end
 local function enum(values: { string })
 	local transform = function(value: string): types.Result<string>
 		if not table.find(values, value) then
-			return result.error(`'{value}' is not a valid option`)
+			return messages.err("invalid_option", { text = value })
 		end
 		return result.success(value)
 	end
@@ -150,10 +151,13 @@ local function value_of(executor: Player, arg: types.Argument, raw: string, chec
 	-- the text matches the type's kind, which the union of function types hides
 	local text: any = if arg_type.kind == "single" then parsed_text[1] or "" else parsed_text
 	local type_data: any = arg_type
-	local check: ((any, Player, types.Argument) -> string?)? = if checking then type_data.check else nil
+	local check: ((any, Player, types.Argument) -> (string | types.Err)?)? = if checking then type_data.check else nil
 	if check then
 		local err = check(text, executor, arg)
-		return if err then result.error(err) else result.success(nil)
+		if type(err) == "string" then
+			return result.error(err)
+		end
+		return err or result.success(nil)
 	end
 
 	return type_data.transform(text, executor, arg)
@@ -186,21 +190,31 @@ local function run(
 				continue
 			end
 
-			return result.error(`Missing required argument: {arg.name}`)
+			return messages.err("missing_argument", { name = arg.name })
 		end
 
 		local values: { unknown } = {}
 		for j = range.first, range.last do
 			local res = value_of(executor, arg, input[j], checking)
 			if not res.success then
-				local at = if count > 1 then ` #{j - range.first + 1}` else ""
-				return result.error(`Invalid value{at} for '{arg.name}': {res.error}`)
+				-- the type may be someone else's, and whatever else it put in its
+				-- error might not survive being sent to the client
+				local reason: types.Err =
+					{ success = false, error = tostring(res.error), key = res.key, params = res.params }
+				if count > 1 then
+					local index = j - range.first + 1
+					return messages.err("invalid_list_value", { index = index, name = arg.name, error = reason })
+				end
+				return messages.err("invalid_value", { name = arg.name, error = reason })
 			end
 			values[j - range.first + 1] = res.value
 		end
 
 		if type(n_args) == "number" and count ~= n_args then
-			return result.error(`Expected {n_args} {n_args == 1 and "value" or "values"} for '{arg.name}', got {count}`)
+			return messages.err(
+				if n_args == 1 then "expected_value" else "expected_values",
+				{ expected = n_args, name = arg.name, count = count }
+			)
 		end
 
 		if arg.num_args == nil then
@@ -213,10 +227,13 @@ local function run(
 	if next_index <= #input then
 		local expected = next_index - 1
 		if expected == 0 then
-			return result.error(`Expected no arguments, got {#input}`)
+			return messages.err("expected_no_arguments", { count = #input })
 		end
 
-		return result.error(`Expected at most {expected} {expected == 1 and "argument" or "arguments"}, got {#input}`)
+		return messages.err(
+			if expected == 1 then "expected_argument" else "expected_arguments",
+			{ expected = expected, count = #input }
+		)
 	end
 
 	return result.success(transformed_args)

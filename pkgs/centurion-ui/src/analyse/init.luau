@@ -3,6 +3,7 @@ local centurion = require("../centurion")
 local cursor = require("@self/cursor")
 local match = require("@self/match")
 local suggest = require("@self/suggest")
+local translate = require("./locale/translate")
 local types = require("./types")
 
 -- a string is shorthand for a suggestion that's only found by its text
@@ -227,6 +228,7 @@ local function analyse(
 					kind = "argument",
 					name = suggestion_text,
 					description = item.description,
+					description_key = item.description_key,
 					matches = match(input_token.text, suggestion_text),
 
 					span = input_token.span,
@@ -288,7 +290,8 @@ local function analyse(
 		else
 			result = {
 				success = false :: false,
-				error = "Unknown command",
+				error = translate.english("unknown_command"),
+				key = "unknown_command",
 			}
 		end
 
@@ -318,11 +321,14 @@ local function analyse(
 	local arg_result = process_arg()
 	local cmd_result = process_command()
 	if resolution.unclosed_quote then
+		-- quotes only open at the start of a token, so the one left open starts the
+		-- last token
+		local params = { position = tokens[#tokens].span.x }
 		analysis_result = {
 			success = false,
-			-- quotes only open at the start of a token, so the one left open
-			-- starts the last token
-			error = "Unclosed quote at position " .. tokens[#tokens].span.x,
+			error = translate.english("unclosed_quote", params),
+			key = "unclosed_quote",
+			params = params,
 		}
 	else
 		if arg_result then

@@ -35,6 +35,7 @@ See the [migration guide](https://centurion.paradoxum.dev/docs/guides/migration)
 - Command definitions are validated at registration, so unknown argument types, optional arguments before required ones, misplaced `rest` arguments, unknown guards, unknown roles and role restrictions on client-registered commands are load-time errors. Registering a role twice is also an error.
 - `on_command_register`, `on_command_unregister`, `on_command_execute`, `on_command_fail` and `on_roles_changed` events. `on_command_fail` reports commands stopped by a missing command, a permission check, a guard, an invalid argument or a callback error, with the reason.
 - Execute requests from clients are rate limited and size capped, configurable with `set_execute_limits`.
+- Errors from Centurion have a `key` and `params` next to their English text, on both `Err` and `Response`, so that a UI can translate them. A type's `check` can return an `Err` as well as a string. Suggestions can have a `description_key` for the same reason.
 - `set_logger` to route warnings and errors elsewhere. Errors thrown by guards and commands are logged with a traceback.
 - `unregister_command`, `unregister_guard`, `parse_text`, `resolve_command`, `transform_args`, `check_args`, `transform_arg`, `check_arg` and `assign_args` are exported.
 - TypeScript: arguments are typed as `Argument<T>`, where `T` is the value the callback receives, instead of as the value itself. `optional`, `num_args` and `rest` only accept arguments. `@Command` methods are type-checked against their `arguments`.
@@ -59,6 +60,8 @@ See the [migration guide](https://centurion.paradoxum.dev/docs/guides/migration)
 - Long output wraps, and history only scrolls to new output when already at the bottom.
 - `open`, `close`, `toggle`, `is_open` and `clear` functions.
 - An optional `Clear` button in the header, enabled with `configure({ clear_button = true })`.
+- The interface is shown in the player's language, with Chinese (Simplified and Traditional), English, French, German, Indonesian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Thai and Turkish built in. Add or change translations with `configure({ translations = ... })`, or set the language with `locale`. Errors and player suggestions from `centurion` are translated too, and timestamps follow the player's locale.
+- Descriptions of commands and arguments can be translated by Roblox's automatic text capture and translation. Turn this off with `configure({ auto_localize = false })`.
 - Suggestions scroll, with `visible_suggestions` rows shown at once (5 by default) out of up to `max_suggestions` (50 by default). Matches past the limit are counted as "+N more".
 
 ## v1.0.4 centurion-ui (2024-11-11)

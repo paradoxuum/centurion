@@ -1,4 +1,6 @@
+local messages = require("./messages")
 local services = require("./services")
+local types = require("./types")
 
 -- limits on remote command execution. everything sent over the `Execute`
 -- remote is client-controlled, so each player gets a token bucket and the
@@ -70,29 +72,29 @@ function limit.check_name(name: string): boolean
 	return #name <= opts.max_arg_length
 end
 
-function limit.check(player: Player, name: string, args: { string }?, input: string?): string?
+function limit.check(player: Player, name: string, args: { string }?, input: string?): types.Err?
 	if not take_token(player) then
-		return "You're running commands too quickly. Try again in a moment."
+		return messages.err("rate_limited")
 	end
 
 	if not limit.check_name(name) then
-		return `Command name is too long (max {opts.max_arg_length} characters).`
+		return messages.err("command_too_long", { max = opts.max_arg_length })
 	end
 
 	if args then
 		if #args > opts.max_args then
-			return `Too many arguments (max {opts.max_args}).`
+			return messages.err("too_many_arguments", { max = opts.max_args })
 		end
 
 		for _, arg in args do
 			if #arg > opts.max_arg_length then
-				return `Argument is too long (max {opts.max_arg_length} characters).`
+				return messages.err("argument_too_long", { max = opts.max_arg_length })
 			end
 		end
 	end
 
 	if input and #input > opts.max_input_length then
-		return `Input is too long (max {opts.max_input_length} characters).`
+		return messages.err("input_too_long", { max = opts.max_input_length })
 	end
 
 	return nil

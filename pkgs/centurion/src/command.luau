@@ -2,6 +2,7 @@ local argument = require("./argument")
 local context = require("./context")
 local guard = require("./guard")
 local log = require("./log")
+local messages = require("./messages")
 local permission = require("./permission")
 local services = require("./services")
 local types = require("./types")
@@ -56,7 +57,7 @@ local function call_guard(ctx: types.ExecutionContext, name: string, callback: (
 			guard = name,
 			traceback = caught.traceback,
 		})
-		ctx.error("Failed to execute command.")
+		messages.respond(ctx, messages.err("execute_failed"))
 		return false
 	end
 
@@ -74,7 +75,7 @@ local function call_guard(ctx: types.ExecutionContext, name: string, callback: (
 	end
 
 	if not ctx.response then
-		ctx.error("You cannot execute this command.")
+		messages.respond(ctx, messages.err("not_executable"))
 	end
 
 	return false
@@ -86,17 +87,17 @@ local function check_access(
 	executor: Player,
 	name: string,
 	command: types.Command<unknown>?
-): (types.FailReason?, string?)
+): (types.FailReason?, types.Err?)
 	if command == nil or commands[name] ~= command then
-		return "unknown", "Unknown command"
+		return "unknown", messages.err("unknown_command")
 	end
 
 	if not permission.can_execute(executor, command) then
 		if permission.options.hide then
-			return "permission", "Unknown command"
+			return "permission", messages.err("unknown_command")
 		end
 
-		return "permission", "You do not have permission to execute this command."
+		return "permission", messages.err("no_permission")
 	end
 
 	return nil, nil
@@ -108,10 +109,10 @@ local function execute(executor: Player, name: string, raw_args: { string }?, in
 	-- normalised up front so the network handler always gets a table too
 	local args = raw_args or {}
 	local command = commands[name]
-	local denied, denied_message = check_access(executor, name, command)
+	local denied, denied_error = check_access(executor, name, command)
 	if denied then
 		local ctx = context(executor, name, args, input)
-		ctx.error(denied_message :: string)
+		messages.respond(ctx, denied_error :: types.Err)
 		return fail(ctx, denied)
 	end
 
@@ -149,7 +150,7 @@ local function execute(executor: Player, name: string, raw_args: { string }?, in
 					input = ctx.input,
 					guard = cmd_guard,
 				})
-				ctx.error("Failed to execute command.")
+				messages.respond(ctx, messages.err("execute_failed"))
 				return fail(ctx, "guard")
 			end
 
@@ -176,20 +177,20 @@ local function execute(executor: Player, name: string, raw_args: { string }?, in
 			input = ctx.input,
 			traceback = caught.traceback,
 		})
-		ctx.error("Failed to execute command.")
+		messages.respond(ctx, messages.err("execute_failed"))
 		return fail(ctx, "arguments")
 	end
 
 	if not res.success then
-		ctx.error(res.error)
+		messages.respond(ctx, res)
 		return fail(ctx, "arguments")
 	end
 
 	-- guards and transforms can yield, so the executor's roles may have been revoked,
 	-- or the command replaced, since the previous check
-	denied, denied_message = check_access(executor, name, command)
+	denied, denied_error = check_access(executor, name, command)
 	if denied then
-		ctx.error(denied_message :: string)
+		messages.respond(ctx, denied_error :: types.Err)
 		return fail(ctx, denied)
 	end
 
@@ -204,7 +205,7 @@ local function execute(executor: Player, name: string, raw_args: { string }?, in
 			input = ctx.input,
 			traceback = caught.traceback,
 		})
-		ctx.error("Failed to execute command.")
+		messages.respond(ctx, messages.err("execute_failed"))
 		return fail(ctx, "callback")
 	end
 

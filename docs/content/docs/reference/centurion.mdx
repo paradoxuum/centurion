@@ -63,14 +63,14 @@ type SingleArgumentType<T = unknown> = {
     kind:        "single",
     transform:   (text: string, executor: Player, arg: Argument) -> Result<T>,
     suggestions: ((text: string, executor: Player, arg: Argument, context: SuggestionContext) -> SuggestionList)?,
-    check:       ((text: string, executor: Player, arg: Argument) -> string?)?,
+    check:       ((text: string, executor: Player, arg: Argument) -> (string | Err)?)?,
 }
 
 type ListArgumentType<T = unknown> = {
     kind:        "list",
     transform:   (text: { string }, executor: Player, arg: Argument) -> Result<T>,
     suggestions: ((text: string, executor: Player, arg: Argument, context: SuggestionContext) -> SuggestionList)?,
-    check:       ((text: { string }, executor: Player, arg: Argument) -> string?)?,
+    check:       ((text: { string }, executor: Player, arg: Argument) -> (string | Err)?)?,
 }
 
 type ArgumentType<T = unknown> = SingleArgumentType<T> | ListArgumentType<T>
@@ -117,9 +117,10 @@ A suggestion offered while typing an argument, returned by an argument type's `s
 
 ```lua
 type SuggestionData = {
-    text:        string,
-    description: string?,
-    aliases:     { string }?,
+    text:            string,
+    description:     string?,
+    description_key: string?,
+    aliases:         { string }?,
 }
 
 type Suggestion = string | SuggestionData
@@ -129,6 +130,8 @@ type SuggestionList = { read [number]: Suggestion }
 
 A string is inserted as-is. A `SuggestionData` inserts `text`, shows `description` next to it, and can also be found by typing any of its
 `aliases`. The built-in player types use this to insert a player's username while matching their display name.
+
+`description_key` identifies the description, so that a UI can show it in another language. The built-in suggestions such as `@all` have one.
 
 `SuggestionList` is read-only so that a `{ string }` or `{ SuggestionData }` can be returned without a cast. In TypeScript, a
 `Suggestion[]` is used instead.
@@ -200,8 +203,12 @@ type Response = {
     success:   boolean,
     message:   string,
     timestamp: number,  -- Unix timestamp
+    key:       string?,
+    params:    ErrorParams?,
 }
 ```
+
+`key` and `params` are set on errors from Centurion itself, as they are on a failed [`Result`](#result). Calling `ctx.reply` or `ctx.error` clears them.
 
 ---
 
@@ -211,12 +218,25 @@ Used by argument type transforms and returned from `transform_args`.
 
 ```lua
 type Result<T = unknown> = { success: true, read value: T }
-                        | { success: false, read error: string }
+                        | Err
+
+type Err = {
+    success:     false,
+    read error:  string,
+    read key:    string?,
+    read params: ErrorParams?,
+}
+
+type ErrorParams = { read [string]: string | number | Err }
 ```
 
 `T` is the transformed value. `value` is read-only so that a `Result<Player>` can be
 used where a `Result<unknown>` is expected, which is how the registry stores argument
 types with different value types in one map.
+
+Errors from Centurion itself have a `key` that identifies them, and `params` with the values in their text. They're there so that a UI can
+[translate them](/docs/reference/centurion-ui#errors). For example, `Missing required argument: target` has the key `missing_argument` and the params
+`{ name = "target" }`. `error` is always the full text in English.
 
 ---
 

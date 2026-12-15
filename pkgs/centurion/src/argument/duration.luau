@@ -1,4 +1,5 @@
 local argument = require("./.")
+local messages = require("../messages")
 local result = require("../result")
 local types = require("../types")
 local DAY_SECONDS = 86400
@@ -30,24 +31,24 @@ local duration = argument.register_type("duration", {
 		while pos do
 			local _, last, amount, unit_name = value:find("^(%d*%.?%d+)%s*(%a+)", pos)
 			if not last then
-				return result.error(`Invalid duration format: {value}`)
+				return messages.err("invalid_duration", { text = value })
 			end
 
 			local unit_seconds = unit_name and units[unit_name:lower()]
 			if not unit_seconds then
-				return result.error(`Invalid duration unit: {unit_name}`)
+				return messages.err("invalid_duration_unit", { text = unit_name })
 			end
 			total_seconds += (tonumber(amount) :: number) * unit_seconds
 			pos = value:find("[^%s,]", last + 1)
 		end
 
 		if total_seconds == 0 then
-			return result.error(`Invalid duration format: {value}`)
+			return messages.err("invalid_duration", { text = value })
 		end
 
 		-- a long enough run of digits overflows to infinity
 		if total_seconds == math.huge then
-			return result.error(`Duration is too long: {value}`)
+			return messages.err("duration_too_long", { text = value })
 		end
 
 		return result.success(total_seconds)
