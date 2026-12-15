@@ -99,8 +99,8 @@ export interface Strings {
 	others_description: string;
 }
 
-/** Strings by locale, e.g. `es` or `pt-br`. */
-export type Translations = Record<string, Partial<Strings>>;
+/** Strings by locale, e.g. `es` or `pt-br`. Can include keys of your own errors and suggestion descriptions. */
+export type Translations = Record<string, Partial<Strings> | Record<string, string>>;
 
 export interface Theme {
 	background: Color3;

@@ -6,6 +6,7 @@ local flex = require("../components/flex")
 local locale = require("../locale")
 local padding = require("../components/padding")
 local px = require("../px")
+local rich = require("../rich")
 local state = require("../state")
 local text = require("../components/text")
 local textbox = require("../components/textbox")
@@ -170,7 +171,10 @@ local function entry(value: () -> types.Log, i: number, on_select: (command: str
 			textbox {
 				text = function()
 					local response = value().response
-					return locale.tr_message(response.message or "N/A", response.key, response.params)
+					local message = locale.tr_message(response.message or "N/A", response.key, response.params)
+					-- commands can format their replies, but errors with a key are plain
+					-- text, and can quote what was typed
+					return if response.key then rich.escape(message) else message
 				end,
 				text_style = function()
 					return if success() then "normal" else "error"

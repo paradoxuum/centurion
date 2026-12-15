@@ -49,6 +49,28 @@ TEST("messages", function()
 	end
 
 	do
+		CASE("params that can't be sent are left out or turned into text")
+		local err: any = { success = false, error = "Nope", key = "custom" }
+		local cyclic = {}
+		cyclic.self = cyclic
+		err.params = { text = "a", count = 2, flag = true, cyclic = cyclic, reason = err, [1] = "b" }
+
+		local copy: any = messages.sanitize(err)
+		CHECK(copy.error == "Nope" and copy.key == "custom")
+		CHECK(copy.params.text == "a" and copy.params.count == 2 and copy.params.flag == "true")
+		CHECK(copy.params.cyclic == nil and copy.params[1] == nil)
+
+		-- an error that contains itself ends in one that's only text
+		local depth = 0
+		local current = copy
+		while current.params and depth < 100 do
+			current = current.params.reason
+			depth += 1
+		end
+		CHECK(depth < 100 and current.error == "Nope" and current.key == nil)
+	end
+
+	do
 		CASE("a check can return an error instead of text")
 		local custom = centurion.register_type("messages_check", {
 			transform = function(text: string): centurion.Result<string>
@@ -91,6 +113,18 @@ TEST("messages", function()
 		local replaced = centurion.execute_command(player, "messages_unknown").response
 		disconnect()
 		CHECK(replaced and replaced.message == "Replaced" and replaced.key == nil)
+	end
+
+	do
+		CASE("a message changed by a listener drops its key")
+		local disconnect = centurion.events.on_command_fail(function(ctx)
+			local response: any = ctx.response
+			response.message ..= ". Try help"
+		end)
+		local changed = centurion.execute_command(player, "messages_unknown").response
+		disconnect()
+		CHECK(changed and changed.message == "Unknown command. Try help")
+		CHECK(changed and changed.key == nil and changed.params == nil)
 	end
 
 	do

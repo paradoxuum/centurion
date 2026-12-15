@@ -139,6 +139,9 @@ export type Strings = {
 	random_description: string?,
 	all_description: string?,
 	others_description: string?,
+
+	-- for the keys of your own errors and suggestion descriptions
+	[string]: string,
 }
 
 -- strings by locale, e.g. `es` or `pt-br`

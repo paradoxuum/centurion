@@ -197,10 +197,9 @@ local function run(
 		for j = range.first, range.last do
 			local res = value_of(executor, arg, input[j], checking)
 			if not res.success then
-				-- the type may be someone else's, and whatever else it put in its
-				-- error might not survive being sent to the client
-				local reason: types.Err =
-					{ success = false, error = tostring(res.error), key = res.key, params = res.params }
+				-- the type may be someone else's, and whatever it put in its error
+				-- might not survive being sent to the client
+				local reason = messages.sanitize(res)
 				if count > 1 then
 					local index = j - range.first + 1
 					return messages.err("invalid_list_value", { index = index, name = arg.name, error = reason })

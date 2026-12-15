@@ -221,7 +221,11 @@ type Translations = { [string]: Strings }
 
 Every string is optional. One that's left out is looked up in the player's locale, then its language, then English. Custom strings win over built-in ones for the same locale.
 
+Traditional Chinese strings can go under `zh-hant` or `zh-tw`, and Simplified Chinese ones under `zh`, `zh-hans` or `zh-cn`. Players with either locale get them, and `zh-hk` and `zh-mo` use Traditional Chinese.
+
 Words in braces are filled in, and can go anywhere in the string.
+
+You can also add strings for your own keys, such as a suggestion's [`description_key`](/docs/reference/centurion#suggestion) or the `key` of a custom argument type's error.
 
 | Key | English | Used for |
 | --- | --- | --- |
@@ -251,7 +255,7 @@ Words in braces are filled in, and can go anywhere in the string.
 
 Errors from the `centurion` package can be translated too. `unknown_command` and `execute_failed` above also cover its errors of the same kind.
 
-In `invalid_value` and `invalid_list_value`, `{error}` is the reason the value is invalid, which is translated separately. A custom argument type's own error is shown as it is.
+In `invalid_value` and `invalid_list_value`, `{error}` is the reason the value is invalid, which is translated separately. A custom argument type's own error is shown as it is, unless it has a `key` with a translation.
 
 | Key | English |
 | --- | --- |

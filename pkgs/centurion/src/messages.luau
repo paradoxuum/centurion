@@ -86,6 +86,44 @@ local function err(key: string, params: types.ErrorParams?): types.Err
 	}
 end
 
+-- how deep errors can be nested in each other's params. the framework's own only
+-- go one level deep, and a custom type's could contain itself
+local MAX_NESTING = 4
+
+-- a copy of an error with only what's safe to send to the client. it can come
+-- from someone else's type, and a value that a remote rejects would stop every
+-- later event from reaching the player too
+local function sanitize(res: types.Err, nesting: number?): types.Err
+	local level = nesting or 1
+	local copy = { success = false :: false, error = tostring(res.error) }
+
+	-- without its params, the error can only be shown as its finished text
+	if type(res.key) ~= "string" or level > MAX_NESTING then
+		return copy
+	end
+
+	local params: { [string]: string | number | types.Err }? = nil
+	if type(res.params) == "table" then
+		local copied: { [string]: string | number | types.Err } = {}
+		for name, value: any in res.params :: any do
+			if type(name) ~= "string" then
+				continue
+			end
+
+			if type(value) == "string" or type(value) == "number" then
+				copied[name] = value
+			elseif type(value) ~= "table" then
+				copied[name] = tostring(value)
+			elseif value.error ~= nil then
+				copied[name] = sanitize(value, level + 1)
+			end
+		end
+		params = copied
+	end
+
+	return { success = false, error = copy.error, key = res.key, params = params }
+end
+
 -- responds with an error, keeping its key and params
 local function respond(ctx: types.ExecutionContext, res: types.Err)
 	ctx.error(res.error)
@@ -98,5 +136,6 @@ end
 return {
 	err = err,
 	respond = respond,
+	sanitize = sanitize,
 	templates = templates,
 }

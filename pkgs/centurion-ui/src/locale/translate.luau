@@ -7,6 +7,36 @@ local function normalize(locale: string): string
 	return (locale:lower():gsub("_", "-"))
 end
 
+-- chinese locales are named after either a region or a script, and players can
+-- have any of them, so strings for one are also used for the others
+local TRADITIONAL = { "zh-hant", "zh-tw" }
+local SIMPLIFIED = { "zh-hans", "zh-cn" }
+local equivalents: { [string]: { string } } = {
+	["zh-hant"] = TRADITIONAL,
+	["zh-tw"] = TRADITIONAL,
+	["zh-hk"] = TRADITIONAL,
+	["zh-mo"] = TRADITIONAL,
+	["zh-hans"] = SIMPLIFIED,
+	["zh-cn"] = SIMPLIFIED,
+	["zh-sg"] = SIMPLIFIED,
+}
+
+-- finds a string in one set of translations, for a locale or one equivalent to it
+local function lookup(set: types.Translations, locale: string, key: string): string?
+	local strings: any = set[locale]
+	if strings and strings[key] then
+		return strings[key]
+	end
+
+	for _, equivalent in equivalents[locale] or {} do
+		strings = set[equivalent]
+		if strings and strings[key] then
+			return strings[key]
+		end
+	end
+	return nil
+end
+
 -- the locales to look a string up in, most specific first, e.g. `es-mx`, `es`
 -- and then `en`
 local function candidates(locale: string): { string }
@@ -29,9 +59,9 @@ end
 local function find(locale: string, custom: types.Translations, key: string): string?
 	for _, candidate in candidates(locale) do
 		for _, source in { custom, translations } do
-			local strings: any = source[candidate]
-			if strings and strings[key] then
-				return strings[key]
+			local found = lookup(source, candidate, key)
+			if found then
+				return found
 			end
 		end
 	end

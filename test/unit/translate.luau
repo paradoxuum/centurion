@@ -39,9 +39,21 @@ TEST("translate", function()
 		for _, locale in { "zh", "zh-cn", "zh-hans" } do
 			CHECK(tr(locale, {}, "close") == "关闭")
 		end
-		for _, locale in { "zh-tw", "zh-hant" } do
+		for _, locale in { "zh-tw", "zh-hant", "zh-hk", "zh-mo", "zh-hant-hk" } do
 			CHECK(tr(locale, {}, "close") == "關閉")
 		end
+	end
+
+	do
+		CASE("custom chinese strings are used for equivalent locales")
+		CHECK(tr("zh-tw", { ["zh-hant"] = { close = "離開" } }, "close") == "離開")
+		CHECK(tr("zh-hant", { ["zh-tw"] = { close = "離開" } }, "close") == "離開")
+		CHECK(tr("zh-cn", { ["zh-hans"] = { close = "离开" } }, "close") == "离开")
+		CHECK(tr("zh-cn", { ["zh-hant"] = { close = "離開" } }, "close") == "关闭")
+
+		local both = { ["zh-hant"] = { close = "離開" }, ["zh-hk"] = { close = "閂" } }
+		CHECK(tr("zh-hk", both, "close") == "閂")
+		CHECK(tr("zh-tw", both, "close") == "離開")
 	end
 
 	do
@@ -214,7 +226,7 @@ TEST("translate suggestions", function()
 		CASE("other descriptions are shown as they are, unless they have a key")
 		CHECK(description_of("es", {}, "@staff") == "Every moderator")
 		CHECK(description_of("es", {}, "@team") == "Your team")
-		CHECK(description_of("es", { es = { team_description = "Tu equipo" } :: any }, "@team") == "Tu equipo")
+		CHECK(description_of("es", { es = { team_description = "Tu equipo" } }, "@team") == "Tu equipo")
 	end
 
 	centurion.unregister_command("translate_target")

@@ -10,6 +10,20 @@ local source = vide.source
 -- would use the american format for them instead
 local UNFORMATTED_24_HOUR = { id = true, pl = true, th = true, tr = true }
 
+-- it also uses the american format for languages without a region
+local FORMAT_REGIONS = {
+	de = "de-de",
+	es = "es-es",
+	fr = "fr-fr",
+	it = "it-it",
+	ja = "ja-jp",
+	ko = "ko-kr",
+	nl = "nl-nl",
+	pt = "pt-br",
+	ru = "ru-ru",
+	zh = "zh-cn",
+}
+
 local detected = source("en-us")
 -- used instead of the detected locale when set
 local override = source(nil :: string?)
@@ -46,10 +60,10 @@ local function tr_message(text: string, key: string?, params: centurion.ErrorPar
 end
 
 local function format_time(timestamp: number): string
-	local locale = current()
-	local language = translate.normalize(locale):match("^%a+")
+	local locale = translate.normalize(current())
+	local language = locale:match("^%a+")
 	local format = if language and UNFORMATTED_24_HOUR[language] then "HH:mm" else "LT"
-	return DateTime.fromUnixTimestamp(timestamp):FormatLocalTime(format, locale)
+	return DateTime.fromUnixTimestamp(timestamp):FormatLocalTime(format, FORMAT_REGIONS[locale] or locale)
 end
 
 return {

@@ -208,7 +208,7 @@ type Response = {
 }
 ```
 
-`key` and `params` are set on errors from Centurion itself, as they are on a failed [`Result`](#result). Calling `ctx.reply` or `ctx.error` clears them.
+`key` and `params` are set on errors from Centurion itself, as they are on a failed [`Result`](#result). Calling `ctx.reply` or `ctx.error` clears them, and so does changing `message` in an `on_command_fail` listener.
 
 ---
 

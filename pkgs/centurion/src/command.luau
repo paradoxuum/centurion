@@ -42,7 +42,20 @@ local function notify(event: string, listeners: { (...any) -> () }, ctx: types.E
 end
 
 local function fail(ctx: types.ExecutionContext, reason: types.FailReason): types.ExecutionContext
+	local before = ctx.response
+	local message = before and before.message
+	local key = before and before.key
+
 	notify("on_command_fail", on_fail_callbacks :: any, ctx, reason)
+
+	-- a ui shows the key's translation instead of the message, which would undo a
+	-- listener's changes to the message
+	local response = ctx.response
+	if response and key ~= nil and response.key == key and response.message ~= message then
+		response.key = nil
+		response.params = nil
+	end
+
 	return ctx
 end
 
