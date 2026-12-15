@@ -695,7 +695,15 @@ local function suggestions(props: Suggestions)
 				return Vector2.new(px.convert(213), 0)
 			end,
 		},
-		flex():row():fill("horizontal"),
+		create "UIListLayout" {
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			-- on touch, everything that should span the popover sets its own width.
+			-- filling it as well leaves the heights of wrapped text inside unstable,
+			-- cutting it off
+			HorizontalFlex = function()
+				return if touch() then Enum.UIFlexAlignment.None else Enum.UIFlexAlignment.Fill
+			end,
+		},
 		action(function(instance: Frame)
 			root = instance
 			cleanup(instance:GetPropertyChangedSignal("AbsoluteSize"):Connect(measure))
@@ -737,7 +745,12 @@ local function suggestions(props: Suggestions)
 		-- the full signature, and details of the argument being typed
 		show(arg, function()
 			return container {
-				auto = "XY",
+				auto = function()
+					return if touch() then "Y" else "XY"
+				end,
+				size = function()
+					return if touch() then UDim2.fromScale(1, 0) else UDim2.new()
+				end,
 				order = 2,
 
 				padding { x = px(8), y = px(5) },
@@ -883,6 +896,7 @@ local function suggestions(props: Suggestions)
 
 		divider {
 			order = 3,
+			span = touch,
 			visible = function()
 				return has_details() and has_suggestions()
 			end,
@@ -1125,6 +1139,8 @@ local function suggestions(props: Suggestions)
 		end),
 
 		show(chip_description, function()
+			local width = source(0)
+
 			return fitted(7, chip_description_height, chip_description_fits, function(frame)
 				chip_description_frame = frame
 			end, {
@@ -1135,6 +1151,9 @@ local function suggestions(props: Suggestions)
 					size = UDim2.fromScale(1, 0),
 
 					flex():column():gap(8),
+					changed("AbsoluteSize", function(size: Vector2)
+						width(size.X)
+					end),
 
 					text {
 						auto = "XY",
@@ -1143,8 +1162,17 @@ local function suggestions(props: Suggestions)
 							local suggestion = chip_description()
 							return suggestion and suggestion.name or ""
 						end,
+						wrapped = true,
 						weight = Enum.FontWeight.Bold,
 						text_size = px(state.subtext_size),
+						xalignment = Enum.TextXAlignment.Left,
+
+						-- a long name wraps rather than leaving no room for the description
+						create "UISizeConstraint" {
+							MaxSize = function()
+								return Vector2.new(if width() > 0 then width() / 2 else math.huge, math.huge)
+							end,
+						},
 					},
 
 					-- apart from the name, since roblox translates whole labels
