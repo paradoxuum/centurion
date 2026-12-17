@@ -155,7 +155,7 @@ type UserInfo = {
 
 ### `ExecutionContext`
 
-Passed as the first argument to every command callback. In Luau, it's exported as `centurion.Context`.
+Passed as the first argument to every command callback. In Luau, it's exported as `centurion.ExecutionContext`.
 
 ```lua
 type ExecutionContext = {
@@ -210,7 +210,8 @@ Any return value other than `true` or `false` halts execution and is logged at t
 type Guard = (context: ExecutionContext) -> boolean
 ```
 
-In TypeScript, this type is called `GuardCallback`, since `Guard` is the decorator.
+In Luau, it's exported as `centurion.Guard`, and a command's `guards` list as `centurion.GuardList`. In TypeScript, this type is called
+`GuardCallback`, since `Guard` is the decorator.
 
 ---
 

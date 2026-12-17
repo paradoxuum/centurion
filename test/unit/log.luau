@@ -22,7 +22,7 @@ local function capture()
 	end)
 end
 
-local function message(ctx: centurion.Context): string?
+local function message(ctx: centurion.ExecutionContext): string?
 	return ctx.response and ctx.response.message
 end
 

@@ -39,6 +39,7 @@ See the [migration guide](https://centurion.paradoxum.dev/docs/guides/migration)
 - `args.team` ignores case, so `red` finds a team called `Red`.
 - Errors from Centurion have a `key` and `params` next to their English text, on both `Err` and `Response`, so that a UI can translate them. A type's `check` can return an `Err` as well as a string. Suggestions can have a `description_key` for the same reason.
 - `set_logger` to route warnings and errors elsewhere. Errors thrown by guards and commands are logged with a traceback.
+- Luau exports the `ExecutionContext`, `Guard` and `GuardList` types.
 - `unregister_command`, `unregister_guard`, `parse_text`, `resolve_command`, `transform_args`, `check_args`, `transform_arg`, `check_arg` and `assign_args` are exported.
 - TypeScript: arguments are typed as `Argument<T>`, where `T` is the value the callback receives, instead of as the value itself. `optional`, `num_args` and `rest` only accept arguments. `@Command` methods are type-checked against their `arguments`.
 

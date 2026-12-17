@@ -74,7 +74,7 @@ centurion.register_command("tp", {
     arguments = function()
         return centurion.args.player("target"), centurion.args.vector3("position")
     end,
-    callback = function(ctx: centurion.Context, target: Player, position: vector)
+    callback = function(ctx: centurion.ExecutionContext, target: Player, position: vector)
         -- ...
     end,
 })
@@ -88,7 +88,7 @@ centurion.command("tp", {
         return centurion.args.player("target"), centurion.args.vector3("position")
     end,
 }):callback(function(ctx, target, position)
-    -- ctx: Context, target: Player, position: vector
+    -- ctx: ExecutionContext, target: Player, position: vector
 end)
 ```
 
@@ -144,7 +144,7 @@ It also warns if the callback takes a different number of arguments (after `ctx`
 
 ## Execution Context
 
-Every callback receives an `ExecutionContext` as its first argument. In Luau, the type is exported as `centurion.Context`.
+Every callback receives an `ExecutionContext` as its first argument. In Luau, the type is exported as `centurion.ExecutionContext`.
 
 | Field | Type | Description |
 | --- | --- | --- |

@@ -7,7 +7,7 @@ centurion.setup_networking()
 
 -- local syncer = centurion.sync.client()
 -- centurion.command.set_network_handler(function(command, args)
--- 	local result = network.Execute.Call(command, args) :: centurion.Context
+-- 	local result = network.Execute.Call(command, args) :: centurion.ExecutionContext
 -- 	print(result)
 -- 	return result
 -- end)

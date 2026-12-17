@@ -32,10 +32,12 @@ export type Ok<T = unknown> = types.Ok<T>
 export type Err = types.Err
 export type ErrorParams = types.ErrorParams
 export type Result<T = unknown> = types.Result<T>
-export type Context = types.ExecutionContext
+export type ExecutionContext = types.ExecutionContext
 export type ExecutionResult = types.ExecutionResult
 export type Response = types.Response
 export type FailReason = types.FailReason
+export type Guard = types.Guard
+export type GuardList = types.GuardList
 export type PlayerOptions = player.PlayerOptions
 export type PlayersOptions = player.PlayersOptions
 export type UserInfo = user.UserInfo
