@@ -3,6 +3,7 @@ import * as React from "react";
 import appCss from "@/styles/app.css?url";
 import { RootProvider } from "fumadocs-ui/provider/tanstack";
 import SearchDialog from "@/components/search";
+import { appName, siteDescription } from "@/lib/shared";
 
 export const Route = createRootRoute({
 	head: () => ({
@@ -14,9 +15,11 @@ export const Route = createRootRoute({
 				name: "viewport",
 				content: "width=device-width, initial-scale=1",
 			},
-			{
-				title: "Centurion",
-			},
+			{ property: "og:site_name", content: appName },
+			{ property: "og:type", content: "website" },
+			{ name: "twitter:card", content: "summary" },
+			{ title: appName },
+			{ name: "description", content: siteDescription },
 		],
 		links: [
 			{ rel: "stylesheet", href: appCss },

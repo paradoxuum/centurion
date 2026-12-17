@@ -11,7 +11,7 @@ import {
 	ViewOptionsPopover,
 } from "fumadocs-ui/layouts/docs/page";
 import { baseOptions } from "@/lib/layout.shared";
-import { getPageMarkdownUrl, gitConfig } from "@/lib/shared";
+import { appName, getPageMarkdownUrl, gitConfig, pageMeta } from "@/lib/shared";
 import { staticFunctionMiddleware } from "@tanstack/start-static-server-functions";
 import { useFumadocsLoader } from "fumadocs-core/source/client";
 import { Suspense, use } from "react";
@@ -26,10 +26,13 @@ export const Route = createFileRoute("/docs/$")({
 		return data;
 	},
 	head: ({ loaderData }) => ({
-		meta: [
-			{ title: loaderData ? `Centurion | ${loaderData.title}` : "Centurion" },
-			...(loaderData?.description ? [{ name: "description", content: loaderData.description }] : []),
-		],
+		meta: loaderData
+			? pageMeta({
+					title: `${appName} | ${loaderData.title}`,
+					description: loaderData.description,
+					path: loaderData.url,
+				})
+			: [],
 	}),
 });
 
@@ -44,6 +47,7 @@ const loader = createServerFn({
 
 		return {
 			path: page.path,
+			url: page.url,
 			title: page.data.title,
 			description: page.data.description,
 			markdownUrl: getPageMarkdownUrl(page).url,

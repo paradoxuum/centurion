@@ -2,6 +2,7 @@ import { CodeShowcase } from "@/components/home/code-showcase";
 import { ShaderLayer, useMounted } from "@/components/home/shader-layer";
 import { TerminalDemo } from "@/components/home/terminal-demo";
 import { baseOptions } from "@/lib/layout.shared";
+import { appName, pageMeta } from "@/lib/shared";
 import { Dithering, GrainGradient, LiquidMetal, MeshGradient } from "@paper-design/shaders-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { HomeLayout } from "fumadocs-ui/layouts/home";
@@ -22,6 +23,7 @@ import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 
 export const Route = createFileRoute("/")({
+	head: () => ({ meta: pageMeta({ title: appName, path: "/" }) }),
 	component: Home,
 });
 
