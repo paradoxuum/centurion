@@ -293,6 +293,42 @@ export function set_permission_options(options: {
 
 export function setup_networking(): void;
 
+/** A command as sent to the client. The callback, guards and permissions stay on the server. */
+export interface SyncedCommand {
+	description?: string;
+	/** The command's arguments as a plain array, since functions can't be sent to the client. */
+	arguments?: Argument[];
+}
+
+/** The state of a command for a player. `none` means it was removed, or that they can no longer see it. */
+export type NetworkedState = { kind: "command"; data: SyncedCommand } | { kind: "none" };
+
+export type NetworkedMap = Record<string, NetworkedState>;
+
+export type SyncPayload = { type: "init"; data: NetworkedMap } | { type: "patch"; data: NetworkedMap };
+
+export type SyncCallback = (player: Player, payload: SyncPayload) => void;
+
+export interface SyncServer {
+	/** Sends the full initial state to a player. Must be called after `connect`. */
+	hydrate: (player: Player) => void;
+	/** Calls `callback` with each payload to send to a player. Returns a function that disconnects it. */
+	connect: (callback: SyncCallback) => () => void;
+}
+
+export interface SyncClient {
+	/** Applies payloads received from the server, in order. */
+	sync: (...payloads: SyncPayload[]) => void;
+}
+
+/** The lower-level sync API, for custom networking setups. */
+export const sync: {
+	/** Alias for `setup_networking`. */
+	setup: () => void;
+	server: () => SyncServer;
+	client: () => SyncClient;
+};
+
 export interface ExecuteLimits {
 	rate?: number;
 	burst?: number;

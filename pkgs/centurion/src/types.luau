@@ -4,7 +4,7 @@ export type Command<T...> = {
 	read callback: (ctx: ExecutionContext, T...) -> ...any,
 	read description: string?,
 	read arguments: (() -> T...)?,
-	read guards: { string | Guard }?,
+	read guards: GuardList?,
 	read roles: { string }?,
 	read permissions: { string }?,
 }
@@ -12,7 +12,7 @@ export type Command<T...> = {
 export type CommandDefinition<T...> = {
 	read description: string?,
 	read arguments: (() -> T...)?,
-	read guards: { string | Guard }?,
+	read guards: GuardList?,
 	read roles: { string }?,
 	read permissions: { string }?,
 }
@@ -90,6 +90,10 @@ export type ExecutionContext = {
 }
 
 export type Guard = (context: ExecutionContext) -> boolean
+
+-- read-only so that a list with only functions or only names is accepted, since
+-- a writable array must match `string | Guard` exactly
+export type GuardList = { read [number]: string | Guard }
 
 export type FailReason = "unknown" | "permission" | "guard" | "arguments" | "callback"
 

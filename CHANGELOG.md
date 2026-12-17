@@ -34,6 +34,7 @@ See the [migration guide](https://centurion.paradoxum.dev/docs/guides/migration)
 - Unknown commands respond with `Unknown command`, as do commands the player can't run when `hide` is set (the default).
 - Command definitions are validated at registration, so unknown argument types, optional arguments before required ones, misplaced `rest` arguments, unknown guards, unknown roles and role restrictions on client-registered commands are load-time errors. Registering a role twice is also an error.
 - `on_command_register`, `on_command_unregister`, `on_command_execute`, `on_command_fail` and `on_roles_changed` events. `on_command_fail` reports commands stopped by a missing command, a permission check, a guard, an invalid argument or a callback error, with the reason.
+- `sync` exposes the lower-level syncing API (`sync.server` and `sync.client`) for custom networking setups.
 - Execute requests from clients are rate limited and size capped, configurable with `set_execute_limits`.
 - Errors from Centurion have a `key` and `params` next to their English text, on both `Err` and `Response`, so that a UI can translate them. A type's `check` can return an `Err` as well as a string. Suggestions can have a `description_key` for the same reason.
 - `set_logger` to route warnings and errors elsewhere. Errors thrown by guards and commands are logged with a traceback.

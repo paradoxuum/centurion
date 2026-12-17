@@ -27,18 +27,19 @@ local function declarator<T, O>(type_name: string): types.ArgumentFn<T, O>
 	return (create :: any) :: types.ArgumentFn<T, O>
 end
 
--- `O` is inferred from the type of `arg` in `transform`
+-- `O` is inferred from the type of `arg` in `transform`. props are read-only so
+-- that a table which isn't a literal, like the one from `enum`, is accepted
 local function register_type<T, O>(
 	type_name: string,
 	data: {
-		transform: (text: string, executor: Player, arg: types.Argument<O>) -> types.Result<T>,
-		suggestions: ((
+		read transform: (text: string, executor: Player, arg: types.Argument<O>) -> types.Result<T>,
+		read suggestions: ((
 			text: string,
 			executor: Player,
 			arg: types.Argument<O>,
 			context: types.SuggestionContext
 		) -> types.SuggestionList)?,
-		check: ((text: string, executor: Player, arg: types.Argument<O>) -> (string | types.Err)?)?,
+		read check: ((text: string, executor: Player, arg: types.Argument<O>) -> (string | types.Err)?)?,
 	}
 ): types.ArgumentFn<T, O>
 	assert(arg_types[type_name] == nil, `Argument type '{type_name}' is already registered.`)
@@ -56,14 +57,14 @@ end
 local function register_list_type<T, O>(
 	type_name: string,
 	data: {
-		transform: (text: { string }, executor: Player, arg: types.Argument<O>) -> types.Result<T>,
-		suggestions: ((
+		read transform: (text: { string }, executor: Player, arg: types.Argument<O>) -> types.Result<T>,
+		read suggestions: ((
 			text: string,
 			executor: Player,
 			arg: types.Argument<O>,
 			context: types.SuggestionContext
 		) -> types.SuggestionList)?,
-		check: ((text: { string }, executor: Player, arg: types.Argument<O>) -> (string | types.Err)?)?,
+		read check: ((text: { string }, executor: Player, arg: types.Argument<O>) -> (string | types.Err)?)?,
 	}
 ): types.ArgumentFn<T, O>
 	assert(arg_types[type_name] == nil, `Argument type '{type_name}' is already registered.`)
