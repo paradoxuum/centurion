@@ -1,0 +1,400 @@
+---
+title: Networking
+description: Rate limits, running commands from code, and using your own networking.
+icon: Network
+---
+
+Calling `setup_networking` on the server and the client is all most games need. It sends each player the commands they can see, keeps
+them up to date as commands and roles change, and runs server commands on the server when a player uses them.
+
+This guide covers limiting how often players can run commands, running commands from your own code, and replacing the built-in networking.
+
+## Rate Limits
+
+Everything a client sends is checked before it reaches a command. Each player can run 10 commands in quick succession, then regains 2 per
+second. Change this on the server with `set_execute_limits`, passing only the limits you want to change:
+
+<CodeBlockTabs groupId="lang" defaultValue="luau" persist>
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="luau">Luau</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="ts">TypeScript</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="luau">
+```lua
+centurion.set_execute_limits({
+    rate = 1,
+    burst = 5,
+})
+```
+  </CodeBlockTab>
+  <CodeBlockTab value="ts">
+```ts
+import { set_execute_limits } from "@rbxts/centurion";
+
+set_execute_limits({
+    rate: 1,
+    burst: 5,
+});
+```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+You can also limit the number of arguments and the length of the input. See the [reference](/docs/reference/centurion#set_execute_limits)
+for every option and its default.
+
+A player who goes over a limit gets an error response, and nothing runs: no guards, no callback, and no `on_command_fail` event. These
+limits cover all commands together. To limit a single command, use a [cooldown guard](/docs/guides/patterns#commands-with-guards-and-roles).
+
+## Running Commands from Code
+
+`execute_command` runs a command as a player, with the same permission checks, guards and argument validation as if they had typed it:
+
+<CodeBlockTabs groupId="lang" defaultValue="luau" persist>
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="luau">Luau</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="ts">TypeScript</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="luau">
+```lua
+local ctx = centurion.execute_command(player, "kick", { "Bob" })
+
+if ctx.response and not ctx.response.success then
+    warn(ctx.response.message)
+end
+```
+  </CodeBlockTab>
+  <CodeBlockTab value="ts">
+```ts
+import { execute_command } from "@rbxts/centurion";
+
+const ctx = execute_command(player, "kick", ["Bob"]);
+
+if (ctx.response && !ctx.response.success) {
+    warn(ctx.response.message);
+}
+```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+A few things to know:
+
+- **There's always a player.** The first argument is who the command runs as, and their permissions apply. To do something without
+  a player, move the work into a function that both the command and your code call.
+- **Names are exact.** Unlike typed input, `name` must match the registered name, including its case.
+- **The response can be missing.** A command that succeeds without replying has no `ctx.response`.
+- **Rate limits don't apply on the server.** They only cover commands sent by clients.
+
+On the client, a command registered there runs straight away. One that came from the server is sent to the server to run, so
+`execute_command` yields until the result comes back. `on_command_execute` then fires on the server, not the client.
+
+### Quoting Arguments
+
+Arguments are strings, and each is read as if it had been typed. One containing spaces needs quotes, or only its first word is used.
+`string.format` with `%q` adds them, and escapes any quotes already in the text:
+
+<CodeBlockTabs groupId="lang" defaultValue="luau" persist>
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="luau">Luau</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="ts">TypeScript</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="luau">
+```lua
+local reason = "being rude"
+centurion.execute_command(player, "kick", { "Bob", string.format("%q", reason) })
+```
+  </CodeBlockTab>
+  <CodeBlockTab value="ts">
+```ts
+const reason = "being rude";
+execute_command(player, "kick", ["Bob", string.format("%q", reason)]);
+```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+### Running Typed Input
+
+To run text a player typed, use `resolve_command` to split it into a command name and arguments. It ignores case and handles names with
+spaces, and its `args` already have the right quoting for `execute_command`.
+
+This example runs commands from the chat. Add a `TextChatCommand` named `RunCommand` to `TextChatService`, set its `PrimaryAlias`
+to `/run`, and typing `/run kick Bob` runs `kick Bob`:
+
+<CodeBlockTabs groupId="lang" defaultValue="luau" persist>
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="luau">Luau</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="ts">TypeScript</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="luau">
+```lua
+local Players = game:GetService("Players")
+local TextChatService = game:GetService("TextChatService")
+
+local chat_command = TextChatService:WaitForChild("RunCommand") :: TextChatCommand
+
+chat_command.Triggered:Connect(function(source, text)
+    local channel = source:FindFirstAncestorWhichIsA("TextChannel")
+    if not channel then
+        return
+    end
+
+    -- text is the whole message, so remove the alias from the start
+    local input = text:gsub("^%S+%s*", "")
+    local resolved = centurion.resolve_command(input)
+
+    if resolved.unclosed_quote then
+        channel:DisplaySystemMessage("Missing a closing quote")
+        return
+    end
+
+    if not resolved.name then
+        channel:DisplaySystemMessage("Unknown command")
+        return
+    end
+
+    local ctx = centurion.execute_command(Players.LocalPlayer, resolved.name, resolved.args, input)
+    if ctx.response then
+        channel:DisplaySystemMessage(ctx.response.message)
+    end
+end)
+```
+  </CodeBlockTab>
+  <CodeBlockTab value="ts">
+```ts
+import { execute_command, resolve_command } from "@rbxts/centurion";
+import { Players, TextChatService } from "@rbxts/services";
+
+const chatCommand = TextChatService.WaitForChild("RunCommand") as TextChatCommand;
+
+chatCommand.Triggered.Connect((source, text) => {
+    const channel = source.FindFirstAncestorWhichIsA("TextChannel");
+    if (!channel) return;
+
+    // text is the whole message, so remove the alias from the start
+    const [input] = text.gsub("^%S+%s*", "");
+    const resolved = resolve_command(input);
+
+    if (resolved.unclosed_quote) {
+        channel.DisplaySystemMessage("Missing a closing quote");
+        return;
+    }
+
+    if (resolved.name === undefined) {
+        channel.DisplaySystemMessage("Unknown command");
+        return;
+    }
+
+    const ctx = execute_command(Players.LocalPlayer, resolved.name, resolved.args, input);
+    if (ctx.response) {
+        channel.DisplaySystemMessage(ctx.response.message);
+    }
+});
+```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+This goes in a client script, since only the client can display system messages. Server commands are still sent to the server, so their
+permissions and the rate limits apply as usual.
+
+Pass the original text as the last argument so that `ctx.input` matches what the player typed.
+
+## Custom Networking
+
+You can send commands over your own remotes instead, for example to use the same networking library as the rest of your game. Don't call
+`setup_networking` on either side if you do. You need to handle three messages:
+
+| Message | Direction | Purpose |
+| --- | --- | --- |
+| Request state | Client to server | The client is ready to receive commands. |
+| Sync state | Server to client | The player's commands, then any changes to them. |
+| Execute | Client to server, with a result | Runs a command and returns its context. |
+
+These examples use a `CommandRemotes` folder in `ReplicatedStorage`, containing `RemoteEvent`s named `RequestState` and `SyncState`, and a
+`RemoteFunction` named `Execute`.
+
+<Callout type="warn">
+`set_execute_limits` only covers the built-in networking. With your own, you have to check the types and sizes of everything the client
+sends, and limit how often it can send it.
+</Callout>
+
+### Server
+
+`sync.server` works out what each player should have. `connect` gives you each payload to send, and `hydrate` sends a player their full set
+of commands. A player gets no changes until they've been hydrated, so call `connect` first, then `hydrate` when their client asks.
+
+<CodeBlockTabs groupId="lang" defaultValue="luau" persist>
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="luau">Luau</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="ts">TypeScript</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="luau">
+```lua
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local remotes = ReplicatedStorage:WaitForChild("CommandRemotes")
+local sync_state = remotes:WaitForChild("SyncState") :: RemoteEvent
+local request_state = remotes:WaitForChild("RequestState") :: RemoteEvent
+local execute = remotes:WaitForChild("Execute") :: RemoteFunction
+
+local syncer = centurion.sync.server()
+syncer.connect(function(player, payload)
+    sync_state:FireClient(player, payload)
+end)
+
+-- each player only needs the full state once
+local requested: { [Player]: true } = {}
+request_state.OnServerEvent:Connect(function(player)
+    if not requested[player] then
+        requested[player] = true
+        syncer.hydrate(player)
+    end
+end)
+Players.PlayerRemoving:Connect(function(player)
+    requested[player] = nil
+end)
+
+local function is_valid(name: unknown, args: unknown): boolean
+    if type(name) ~= "string" or #name > 256 or type(args) ~= "table" or #args > 32 then
+        return false
+    end
+
+    for _, arg in args :: { unknown } do
+        if type(arg) ~= "string" or #arg > 256 then
+            return false
+        end
+    end
+
+    return true
+end
+
+execute.OnServerInvoke = function(player, name, args)
+    -- check your own rate limit here too
+    if not is_valid(name, args) then
+        error("Invalid command request")
+    end
+
+    local ctx = centurion.execute_command(player, name, args)
+
+    -- functions can't be sent to the client, so leave out reply and error
+    return {
+        executor = ctx.executor,
+        command = ctx.command,
+        input = ctx.input,
+        arguments = ctx.arguments,
+        response = ctx.response,
+    }
+end
+```
+  </CodeBlockTab>
+  <CodeBlockTab value="ts">
+```ts
+import { execute_command, sync } from "@rbxts/centurion";
+import type { SyncPayload } from "@rbxts/centurion";
+import { Players, ReplicatedStorage } from "@rbxts/services";
+
+const remotes = ReplicatedStorage.WaitForChild("CommandRemotes");
+const syncState = remotes.WaitForChild("SyncState") as RemoteEvent<(payload: SyncPayload) => void>;
+const requestState = remotes.WaitForChild("RequestState") as RemoteEvent<() => void>;
+const execute = remotes.WaitForChild("Execute") as RemoteFunction;
+
+const syncer = sync.server();
+syncer.connect((player, payload) => syncState.FireClient(player, payload));
+
+// each player only needs the full state once
+const requested = new Set<Player>();
+requestState.OnServerEvent.Connect((player) => {
+    if (requested.has(player)) return;
+    requested.add(player);
+    syncer.hydrate(player);
+});
+Players.PlayerRemoving.Connect((player) => requested.delete(player));
+
+function isArgs(args: unknown): args is string[] {
+    if (!typeIs(args, "table")) return false;
+
+    const list = args as defined[];
+    return list.size() <= 32 && list.every((arg) => typeIs(arg, "string") && arg.size() <= 256);
+}
+
+execute.OnServerInvoke = (player, name, args) => {
+    // check your own rate limit here too
+    if (!typeIs(name, "string") || name.size() > 256 || !isArgs(args)) {
+        throw "Invalid command request";
+    }
+
+    const ctx = execute_command(player, name, args);
+
+    // functions can't be sent to the client, so leave out reply and error
+    return {
+        executor: ctx.executor,
+        command: ctx.command,
+        input: ctx.input,
+        arguments: ctx.arguments,
+        response: ctx.response,
+    };
+};
+```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+`execute_command` checks permissions, so a client can't use this to run a command the player isn't allowed to.
+
+The client's raw input is left out on purpose. A client could send input that doesn't match the command it runs, which would then show
+up in `ctx.input` and your logs. Without it, `ctx.input` is built from the name and arguments.
+
+### Client
+
+`set_network_handler` sets how server commands are run, and `sync.client` registers the commands the server sends. Connect everything
+before requesting the state, and apply payloads in the order they arrive.
+
+<CodeBlockTabs groupId="lang" defaultValue="luau" persist>
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="luau">Luau</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="ts">TypeScript</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="luau">
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local remotes = ReplicatedStorage:WaitForChild("CommandRemotes")
+local sync_state = remotes:WaitForChild("SyncState") :: RemoteEvent
+local request_state = remotes:WaitForChild("RequestState") :: RemoteEvent
+local execute = remotes:WaitForChild("Execute") :: RemoteFunction
+
+centurion.set_network_handler(function(name, args)
+    return execute:InvokeServer(name, args)
+end)
+
+local syncer = centurion.sync.client()
+sync_state.OnClientEvent:Connect(function(payload)
+    syncer.sync(payload)
+end)
+
+request_state:FireServer()
+```
+  </CodeBlockTab>
+  <CodeBlockTab value="ts">
+```ts
+import { set_network_handler, sync } from "@rbxts/centurion";
+import type { ExecutionContext, SyncPayload } from "@rbxts/centurion";
+import { ReplicatedStorage } from "@rbxts/services";
+
+const remotes = ReplicatedStorage.WaitForChild("CommandRemotes");
+const syncState = remotes.WaitForChild("SyncState") as RemoteEvent<(payload: SyncPayload) => void>;
+const requestState = remotes.WaitForChild("RequestState") as RemoteEvent<() => void>;
+const execute = remotes.WaitForChild("Execute") as RemoteFunction<
+    (name: string, args: string[]) => ExecutionContext
+>;
+
+set_network_handler((name, args) => execute.InvokeServer(name, args));
+
+const syncer = sync.client();
+syncState.OnClientEvent.Connect((payload) => syncer.sync(payload));
+
+requestState.FireServer();
+```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+The terminal UI works the same either way, since it uses whichever network handler is set. If the handler errors, the UI shows that the
+command failed.

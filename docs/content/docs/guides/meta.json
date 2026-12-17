@@ -1,4 +1,4 @@
 {
   "title": "Guides",
-  "pages": ["commands", "arguments", "guards", "permissions", "ui", "patterns", "migration", "flamework"]
+  "pages": ["commands", "arguments", "guards", "permissions", "networking", "ui", "patterns", "migration", "flamework"]
 }

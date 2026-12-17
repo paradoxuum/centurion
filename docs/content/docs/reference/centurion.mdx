@@ -355,6 +355,8 @@ returns a context with no response.
 joining `name` and `args` with spaces, which loses quoting - `say "hello world"` comes back as `say hello world`. The terminal UI always
 passes the submitted text, so `ctx.input` is exact for commands run from it.
 
+See [Running Commands from Code](/docs/guides/networking#running-commands-from-code) for examples, including how to quote arguments.
+
 ---
 
 ### `set_network_handler`
@@ -376,7 +378,7 @@ centurion.setup_networking()
 
 Sets up the built-in client-server synchronization. Must be called on **both** the server and the client.
 
-When using a custom solution for command networking, you can skip this and call `set_network_handler` with your own implementation.
+To send commands over your own remotes instead, see [Custom Networking](/docs/guides/networking#custom-networking).
 
 ---
 
@@ -797,7 +799,7 @@ centurion.resolve_command(text: string) -> Resolution
 ```
 
 Turns raw input into a registered command name and its arguments, for building a
-frontend such as a chat command handler. Returns:
+frontend such as a [chat command handler](/docs/guides/networking#running-typed-input). Returns:
 
 ```lua
 type Resolution = {
@@ -935,7 +937,8 @@ A month is 365.25 / 12 days and a year is 365.25 days. A bare `0` is accepted as
 
 ## Sync
 
-`centurion.sync` exposes the lower-level sync API for custom networking setups.
+`centurion.sync` exposes the lower-level sync API for custom networking setups. See
+[Custom Networking](/docs/guides/networking#custom-networking) for a full example.
 
 ### `sync.setup`
 
