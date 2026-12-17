@@ -78,6 +78,16 @@ export type ArgumentFn<T, O = any> = (
 	options: O?
 ) -> T
 
+-- what the server sends back for a command run from a client. it's the context
+-- without `reply` and `error`, since functions can't be sent
+export type ExecutionResult = {
+	executor: Player,
+	command: string,
+	input: string,
+	arguments: { string },
+	response: Response?,
+}
+
 export type ExecutionContext = {
 	executor: Player,
 	command: string,

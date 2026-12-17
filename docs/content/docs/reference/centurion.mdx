@@ -182,6 +182,23 @@ type ExecutionContext = {
 
 ---
 
+### `ExecutionResult`
+
+What the server sends back when a client runs one of its commands: an `ExecutionContext` without `reply` and `error`, since
+functions can't be sent. On the client, `execute_command` returns one of these for commands that run on the server.
+
+```lua
+type ExecutionResult = {
+    executor:  Player,
+    command:   string,
+    input:     string,
+    arguments: { string },
+    response:  Response?,
+}
+```
+
+---
+
 ### `Guard`
 
 A function that runs before a command's callback. Return `true` to continue, or `false` (or throw) to halt execution. A guard that
@@ -362,11 +379,12 @@ See [Running Commands from Code](/docs/guides/networking#running-commands-from-c
 ### `set_network_handler`
 
 ```lua
-centurion.set_network_handler(callback: (command: string, args: { string }, input: string?) -> ExecutionContext)
+centurion.set_network_handler(callback: (command: string, args: { string }, input: string?) -> ExecutionResult)
 ```
 
 Sets the function used to execute commands remotely from the client. Called automatically by `setup_networking()`.
-`args` is always a table, empty if `execute_command` was called without any.
+`args` is always a table, empty if `execute_command` was called without any. The callback returns what the server sent back, such
+as the result of [`sync.execute`](#syncexecute).
 
 ---
 
@@ -396,7 +414,7 @@ type ExecuteLimits = {
 centurion.set_execute_limits(limits: ExecuteLimits)
 ```
 
-Limits for commands executed remotely through `setup_networking`. Call it on the server. Each player has a token bucket: they can run
+Limits for commands executed remotely, through `setup_networking` or [`sync.execute`](#syncexecute). Call it on the server. Each player has a token bucket: they can run
 `burst` commands at once, and get `rate` more per second up to that cap. Requests over a limit get an error response
 and never reach the command. Commands executed directly with `execute_command` on the server aren't limited.
 
@@ -967,6 +985,23 @@ type SyncPayload =
     { type: "init",  data: NetworkedMap }
   | { type: "patch", data: NetworkedMap }
 ```
+
+---
+
+### `sync.execute`
+
+```lua
+centurion.sync.execute(player: Player, command: unknown, args: unknown, input: unknown) -> ExecutionResult
+```
+
+Runs a command that `player`'s client asked the server to run, and returns the result to send back. Call it from your own remote's
+handler, passing the client's values as they arrived. Every check the built-in networking makes applies:
+
+- A request whose `command` isn't a string, whose `args` aren't an array of strings, or whose `input` isn't a string fails with
+  `Failed to execute command.`
+- Requests over [`set_execute_limits`](#set_execute_limits) get an error, without the rejected arguments or input.
+- `input` that doesn't match `command` and `args` is discarded with a warning, and `ctx.input` is rebuilt from them instead.
+- Errors thrown while executing are logged and become an error response.
 
 ---
 

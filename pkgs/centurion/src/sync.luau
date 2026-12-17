@@ -392,6 +392,87 @@ local function input_matches(cmd: string, args: { string }?, input: string): boo
 	return true
 end
 
+local function is_string_list(value: unknown): boolean
+	if type(value) ~= "table" then
+		return false
+	end
+
+	local count = 0
+	for key, item in value :: { [unknown]: unknown } do
+		if type(key) ~= "number" or type(item) ~= "string" then
+			return false
+		end
+		count += 1
+	end
+
+	return count == #(value :: { unknown })
+end
+
+local function to_result(ctx: types.ExecutionContext): types.ExecutionResult
+	return {
+		executor = ctx.executor,
+		command = ctx.command,
+		input = ctx.input,
+		arguments = ctx.arguments,
+		response = ctx.response,
+	}
+end
+
+-- runs a command that a client asked the server to run. everything but `player`
+-- comes from the client, so it's checked before it reaches the registry, and the
+-- result has no functions so that it can be sent back
+local function execute(player: Player, cmd: unknown, args: unknown, input: unknown): types.ExecutionResult
+	-- a remote with typed arguments rules these out, but a plain one doesn't
+	if
+		type(cmd) ~= "string"
+		or (args ~= nil and not is_string_list(args))
+		or (input ~= nil and type(input) ~= "string")
+	then
+		local ctx = context(player, "", {}, "")
+		messages.respond(ctx, messages.err("execute_failed"))
+		return to_result(ctx)
+	end
+
+	local name = cmd :: string
+	local arg_list = args :: { string }?
+	local raw = input :: string?
+
+	local err = limit.check(player, name, arg_list, raw)
+	if err then
+		-- don't echo the rejected arguments or input back to the client
+		local ctx = context(player, if limit.check_name(name) then name else "", {}, "")
+		messages.respond(ctx, err)
+		return to_result(ctx)
+	end
+
+	-- fall back to the input rebuilt from `cmd` and `args`
+	if raw and not input_matches(name, arg_list, raw) then
+		log.warn(`Discarded input from {player.Name} that doesn't match command '{name}'.`, {
+			executor = player,
+			command = name,
+			input = raw,
+		})
+		raw = nil
+	end
+
+	local ok, value = xpcall(command.execute :: any, log.capture, player, name, arg_list, raw)
+	if ok then
+		return to_result(value)
+	end
+
+	local caught: log.CaughtError = value
+	log.error(`Failed to execute '{raw or name}': {caught.message}`, {
+		executor = player,
+		command = name,
+		input = raw,
+		traceback = caught.traceback,
+	})
+
+	local ctx = context(player, name, arg_list or {}, raw)
+	messages.respond(ctx, messages.err("execute_failed"))
+	return to_result(ctx)
+end
+
 local function network_server()
 	local syncer = server()
 
@@ -415,40 +496,7 @@ local function network_server()
 	end)
 
 	server_remotes.Execute.SetCallback(function(player, cmd, args, input)
-		local err = limit.check(player, cmd, args, input)
-		if err then
-			-- don't echo the rejected arguments or input back to the client
-			local ctx = context(player, if limit.check_name(cmd) then cmd else "", {}, "")
-			messages.respond(ctx, err)
-			return ctx :: any
-		end
-
-		-- fall back to the input rebuilt from `cmd` and `args`
-		if input and not input_matches(cmd, args, input) then
-			log.warn(`Discarded input from {player.Name} that doesn't match command '{cmd}'.`, {
-				executor = player,
-				command = cmd,
-				input = input,
-			})
-			input = nil
-		end
-
-		local ok, value = xpcall(command.execute :: any, log.capture, player, cmd, args, input)
-		if ok then
-			return value
-		end
-
-		local caught: log.CaughtError = value
-		log.error(`Failed to execute '{input or cmd}': {caught.message}`, {
-			executor = player,
-			command = cmd,
-			input = input,
-			traceback = caught.traceback,
-		})
-
-		local ctx = context(player, cmd, args or {}, input)
-		messages.respond(ctx, messages.err("execute_failed"))
-		return ctx :: any
+		return execute(player, cmd, args, input) :: any
 	end)
 end
 
@@ -479,5 +527,6 @@ return {
 	client = client,
 	server = server,
 	setup = setup_networking,
+	execute = execute,
 	input_matches = input_matches,
 }

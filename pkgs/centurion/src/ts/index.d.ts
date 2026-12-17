@@ -72,13 +72,16 @@ export interface Response {
 	params?: ErrorParams;
 }
 
-export interface ExecutionContext {
+/** What the server sends back for a command run from a client: the context without `reply` and `error`, which can't be sent. */
+export interface ExecutionResult {
 	executor: Player;
 	command: string;
 	input: string;
 	arguments: string[];
 	response?: Response;
+}
 
+export interface ExecutionContext extends ExecutionResult {
 	reply: (message: string) => void;
 	error: (message: string) => void;
 }
@@ -264,7 +267,7 @@ export function assign_args(args: Argument[], count: number): LuaTuple<[Argument
 export function execute_command(executor: Player, command: string, args?: string[], input?: string): ExecutionContext;
 
 export function set_network_handler(
-	handler: (command: string, args: string[], input?: string) => ExecutionContext,
+	handler: (command: string, args: string[], input?: string) => ExecutionResult,
 ): void;
 
 export function create_role(name: string, options?: RoleOptions): void;
@@ -327,6 +330,12 @@ export const sync: {
 	setup: () => void;
 	server: () => SyncServer;
 	client: () => SyncClient;
+	/**
+	 * Runs a command that a client asked the server to run, with the same checks as the built-in networking: the
+	 * types of the request, `set_execute_limits`, and that `input` matches the command. Returns a result that can be
+	 * sent back to the client.
+	 */
+	execute: (player: Player, command: unknown, args?: unknown, input?: unknown) => ExecutionResult;
 };
 
 export interface ExecuteLimits {

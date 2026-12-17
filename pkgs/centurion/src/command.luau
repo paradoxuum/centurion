@@ -18,7 +18,7 @@ local on_unregister_callbacks: { RegisterCallback } = {}
 local on_execute_callbacks: { (ctx: types.ExecutionContext) -> () } = {}
 local on_fail_callbacks: { (ctx: types.ExecutionContext, reason: types.FailReason) -> () } = {}
 
-type NetworkHandler = (command: string, args: { string }, input: string?) -> types.ExecutionContext
+type NetworkHandler = (command: string, args: { string }, input: string?) -> types.ExecutionResult
 
 local network_handler: NetworkHandler?
 
@@ -131,7 +131,8 @@ local function execute(executor: Player, name: string, raw_args: { string }?, in
 
 	if not command.callback then
 		assert(network_handler, "Network handler must be set before server command execution on the client.")
-		return network_handler(name, args, input)
+		-- the result came from the server, so it has no reply or error
+		return network_handler(name, args, input) :: any
 	end
 
 	local ctx = context(executor, name, args, input)

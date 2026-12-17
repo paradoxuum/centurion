@@ -33,6 +33,7 @@ export type Err = types.Err
 export type ErrorParams = types.ErrorParams
 export type Result<T = unknown> = types.Result<T>
 export type Context = types.ExecutionContext
+export type ExecutionResult = types.ExecutionResult
 export type Response = types.Response
 export type FailReason = types.FailReason
 export type PlayerOptions = player.PlayerOptions

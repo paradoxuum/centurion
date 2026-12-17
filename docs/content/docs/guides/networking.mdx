@@ -83,6 +83,8 @@ A few things to know:
 - **Names are exact.** Unlike typed input, `name` must match the registered name, including its case.
 - **The response can be missing.** A command that succeeds without replying has no `ctx.response`.
 - **Rate limits don't apply on the server.** They only cover commands sent by clients.
+- **On the client, the result can't reply.** A command that ran on the server comes back without `reply` and `error`, so only read
+  its `response`.
 
 On the client, a command registered there runs straight away. One that came from the server is sent to the server to run, so
 `execute_command` yields until the result comes back. `on_command_execute` then fires on the server, not the client.
@@ -206,14 +208,14 @@ You can send commands over your own remotes instead, for example to use the same
 | --- | --- | --- |
 | Request state | Client to server | The client is ready to receive commands. |
 | Sync state | Server to client | The player's commands, then any changes to them. |
-| Execute | Client to server, with a result | Runs a command and returns its context. |
+| Execute | Client to server, with a result | Runs a command and returns its result. |
 
 These examples use a `CommandRemotes` folder in `ReplicatedStorage`, containing `RemoteEvent`s named `RequestState` and `SyncState`, and a
 `RemoteFunction` named `Execute`.
 
 <Callout type="warn">
-`set_execute_limits` only covers the built-in networking. With your own, you have to check the types and sizes of everything the client
-sends, and limit how often it can send it.
+Everything a client sends is untrusted. Pass it to `sync.execute` as it arrived rather than calling `execute_command` yourself:
+`sync.execute` checks its types, applies `set_execute_limits`, and returns a result without functions, which can't be sent.
 </Callout>
 
 ### Server
@@ -253,42 +255,14 @@ Players.PlayerRemoving:Connect(function(player)
     requested[player] = nil
 end)
 
-local function is_valid(name: unknown, args: unknown): boolean
-    if type(name) ~= "string" or #name > 256 or type(args) ~= "table" or #args > 32 then
-        return false
-    end
-
-    for _, arg in args :: { unknown } do
-        if type(arg) ~= "string" or #arg > 256 then
-            return false
-        end
-    end
-
-    return true
-end
-
-execute.OnServerInvoke = function(player, name, args)
-    -- check your own rate limit here too
-    if not is_valid(name, args) then
-        error("Invalid command request")
-    end
-
-    local ctx = centurion.execute_command(player, name, args)
-
-    -- functions can't be sent to the client, so leave out reply and error
-    return {
-        executor = ctx.executor,
-        command = ctx.command,
-        input = ctx.input,
-        arguments = ctx.arguments,
-        response = ctx.response,
-    }
+execute.OnServerInvoke = function(player, name, args, input)
+    return centurion.sync.execute(player, name, args, input)
 end
 ```
   </CodeBlockTab>
   <CodeBlockTab value="ts">
 ```ts
-import { execute_command, sync } from "@rbxts/centurion";
+import { sync } from "@rbxts/centurion";
 import type { SyncPayload } from "@rbxts/centurion";
 import { Players, ReplicatedStorage } from "@rbxts/services";
 
@@ -309,38 +283,13 @@ requestState.OnServerEvent.Connect((player) => {
 });
 Players.PlayerRemoving.Connect((player) => requested.delete(player));
 
-function isArgs(args: unknown): args is string[] {
-    if (!typeIs(args, "table")) return false;
-
-    const list = args as defined[];
-    return list.size() <= 32 && list.every((arg) => typeIs(arg, "string") && arg.size() <= 256);
-}
-
-execute.OnServerInvoke = (player, name, args) => {
-    // check your own rate limit here too
-    if (!typeIs(name, "string") || name.size() > 256 || !isArgs(args)) {
-        throw "Invalid command request";
-    }
-
-    const ctx = execute_command(player, name, args);
-
-    // functions can't be sent to the client, so leave out reply and error
-    return {
-        executor: ctx.executor,
-        command: ctx.command,
-        input: ctx.input,
-        arguments: ctx.arguments,
-        response: ctx.response,
-    };
-};
+execute.OnServerInvoke = (player, name, args, input) => sync.execute(player, name, args, input);
 ```
   </CodeBlockTab>
 </CodeBlockTabs>
 
-`execute_command` checks permissions, so a client can't use this to run a command the player isn't allowed to.
-
-The client's raw input is left out on purpose. A client could send input that doesn't match the command it runs, which would then show
-up in `ctx.input` and your logs. Without it, `ctx.input` is built from the name and arguments.
+`sync.execute` runs the command with the usual permission checks, so a client can't use this to run a command the player isn't allowed
+to. It also checks that the input matches the command being run, so `ctx.input` and your logs can't be made to show a different one.
 
 ### Client
 
@@ -361,8 +310,8 @@ local sync_state = remotes:WaitForChild("SyncState") :: RemoteEvent
 local request_state = remotes:WaitForChild("RequestState") :: RemoteEvent
 local execute = remotes:WaitForChild("Execute") :: RemoteFunction
 
-centurion.set_network_handler(function(name, args)
-    return execute:InvokeServer(name, args)
+centurion.set_network_handler(function(name, args, input)
+    return execute:InvokeServer(name, args, input)
 end)
 
 local syncer = centurion.sync.client()
@@ -376,17 +325,17 @@ request_state:FireServer()
   <CodeBlockTab value="ts">
 ```ts
 import { set_network_handler, sync } from "@rbxts/centurion";
-import type { ExecutionContext, SyncPayload } from "@rbxts/centurion";
+import type { ExecutionResult, SyncPayload } from "@rbxts/centurion";
 import { ReplicatedStorage } from "@rbxts/services";
 
 const remotes = ReplicatedStorage.WaitForChild("CommandRemotes");
 const syncState = remotes.WaitForChild("SyncState") as RemoteEvent<(payload: SyncPayload) => void>;
 const requestState = remotes.WaitForChild("RequestState") as RemoteEvent<() => void>;
 const execute = remotes.WaitForChild("Execute") as RemoteFunction<
-    (name: string, args: string[]) => ExecutionContext
+    (name: string, args: string[], input?: string) => ExecutionResult
 >;
 
-set_network_handler((name, args) => execute.InvokeServer(name, args));
+set_network_handler((name, args, input) => execute.InvokeServer(name, args, input));
 
 const syncer = sync.client();
 syncState.OnClientEvent.Connect((payload) => syncer.sync(payload));

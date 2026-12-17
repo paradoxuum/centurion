@@ -288,4 +288,82 @@ TEST("execute input validation", function()
 	CHECK(not matches("kick", {}, ""))
 end)
 
+-- the limit tests set small limits for every file, so names here are at most 5
+-- characters, with at most 2 arguments and 10 characters of input
+TEST("execute from a client", function()
+	local limit = require("../../pkgs/centurion/src/limit")
+	local logged: { string } = {}
+	centurion.set_logger(function(_level, message)
+		table.insert(logged, message)
+	end)
+
+	centurion.register_command("sx", {
+		arguments = function()
+			return centurion.args.string("text")
+		end,
+		callback = function(ctx, text: string)
+			return `{text}|{ctx.input}`
+		end,
+	})
+	centurion.register_command("sxerr", {
+		callback = function()
+			error("boom")
+		end,
+	})
+
+	local function run(cmd: unknown, args: unknown, input: unknown)
+		limit.reset(dana)
+		return sync.execute(dana, cmd, args, input)
+	end
+
+	local function key(res: centurion.ExecutionResult): string?
+		return res.response and res.response.key
+	end
+
+	CASE("runs the command and returns a result without functions")
+	local res = run("sx", { "hi" }, "sx  hi") :: any
+	CHECK(res.response.message == "hi|sx  hi")
+	CHECK(res.reply == nil and res.error == nil)
+	CHECK(res.executor == dana and res.command == "sx" and res.input == "sx  hi")
+
+	CASE("input that doesn't match the command is replaced")
+	table.clear(logged)
+	CHECK((run("sx", { "hi" }, "help") :: any).response.message == "hi|sx hi")
+	CHECK(#logged == 1)
+
+	CASE("requests with the wrong types are rejected")
+	CHECK(key(run(5, { "hi" })) == "execute_failed")
+	CHECK(key(run("sx", "hi")) == "execute_failed")
+	CHECK(key(run("sx", { 5 })) == "execute_failed")
+	CHECK(key(run("sx", { a = "hi" })) == "execute_failed")
+	CHECK(key(run("sx", { "hi", nil, "x" })) == "execute_failed")
+	CHECK(key(run("sx", { "hi" }, 5)) == "execute_failed")
+
+	CASE("the execute limits apply")
+	CHECK(key(run("sx", { "toolong" })) == "argument_too_long")
+	local res_rate: centurion.ExecutionResult? = nil
+	limit.reset(dana)
+	for _ = 1, 100 do
+		res_rate = sync.execute(dana, "sx", { "hi" })
+		if key(res_rate :: centurion.ExecutionResult) == "rate_limited" then
+			break
+		end
+	end
+	CHECK(key(res_rate :: centurion.ExecutionResult) == "rate_limited")
+
+	CASE("a rejected request doesn't echo its arguments")
+	local rejected = run("sx", { "toolong" }, "sx toolong")
+	CHECK(rejected.input == "" and #rejected.arguments == 0)
+
+	CASE("a command that errors gets an error response")
+	table.clear(logged)
+	CHECK(key(run("sxerr")) == "execute_failed")
+	CHECK(#logged == 1)
+
+	limit.reset(dana)
+	centurion.unregister_command("sx")
+	centurion.unregister_command("sxerr")
+	centurion.set_logger(nil)
+end)
+
 return nil
