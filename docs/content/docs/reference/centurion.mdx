@@ -910,7 +910,7 @@ Values that are turned off are rejected with an error and aren't suggested.
 | `args.brick_color` | `BrickColor` | Any Roblox BrickColor name, case-insensitive. |
 | `args.hex_color` | `Color3` | Six-digit hex string, with or without `#`, e.g. `#ff0000`. |
 | `args.rgb_color` | `Color3` | Three comma-separated components from 0 to 255, e.g. `255,0,0`. |
-| `args.team` | `Team` | Team name from `game.Teams`, case-sensitive. |
+| `args.team` | `Team` | Team name from `game.Teams`, ignoring case. An exact match wins over one that differs only in case. |
 | `args.duration` | `number` | Duration string converted to seconds. See below. |
 | `args.vector2` | `Vector2` | Two comma-separated numbers, e.g. `10,20`. |
 | `args.vector3` | `vector` | Three comma-separated numbers, e.g. `0,10,0`. |

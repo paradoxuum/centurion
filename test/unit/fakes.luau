@@ -129,6 +129,16 @@ function Teams:GetChildren()
 	return table.clone(team_list)
 end
 
+function Teams:GetTeams()
+	local teams = {}
+	for _, child in team_list do
+		if child.ClassName == "Team" then
+			table.insert(teams, child)
+		end
+	end
+	return teams
+end
+
 function Teams:FindFirstChild(name)
 	for _, team in team_list do
 		if team.Name == name then
@@ -185,10 +195,11 @@ local function set_server(server: boolean)
 	is_server = server
 end
 
-local function add_team(name: string)
+-- `class_name` adds another kind of child to Teams, which isn't a team
+local function add_team(name: string, class_name: string?)
 	local team = {
 		Name = name,
-		ClassName = "Team",
+		ClassName = class_name or "Team",
 	}
 	table.insert(team_list, team)
 	return team :: any

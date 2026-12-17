@@ -9,6 +9,10 @@ local TEST, CASE, CHECK = testkit.TEST, testkit.CASE, testkit.CHECK
 local alice = fakes.add_player("Alice")
 local bob = fakes.add_player("Bob")
 fakes.add_team("Red")
+fakes.add_team("Gold")
+fakes.add_team("gold")
+fakes.add_team("Green", "Folder")
+fakes.add_team("Green")
 
 centurion.create_role("member", { permissions = { "chat" } })
 centurion.create_role("moderator", { permissions = { "kick" }, inherits = { "member" } })
@@ -70,6 +74,16 @@ TEST("execute", function()
 		message(centurion.execute_command(alice, "join", { "Blue" }))
 			== "Invalid value for 'team': Team 'Blue' not found."
 	)
+
+	CASE("team names ignore case")
+	CHECK(message(centurion.execute_command(alice, "join", { "red" })) == "joined Red")
+	CHECK(message(centurion.execute_command(alice, "join", { "GOLD" })) == "joined Gold")
+
+	CASE("an exact team name wins over one that differs in case")
+	CHECK(message(centurion.execute_command(alice, "join", { "gold" })) == "joined gold")
+
+	CASE("other children of Teams don't hide a team")
+	CHECK(message(centurion.execute_command(alice, "join", { "Green" })) == "joined Green")
 end)
 
 TEST("command builder", function()
