@@ -27,6 +27,7 @@ local duration = argument.register_type("duration", {
 		end
 
 		local total_seconds = 0
+		local parsed = false
 		local pos = value:find("[^%s,]")
 		while pos do
 			local _, last, amount, unit_name = value:find("^(%d*%.?%d+)%s*(%a+)", pos)
@@ -39,10 +40,12 @@ local duration = argument.register_type("duration", {
 				return messages.err("invalid_duration_unit", { text = unit_name })
 			end
 			total_seconds += (tonumber(amount) :: number) * unit_seconds
+			parsed = true
 			pos = value:find("[^%s,]", last + 1)
 		end
 
-		if total_seconds == 0 then
+		-- zero is a duration like any other, so only input with nothing in it fails
+		if not parsed then
 			return messages.err("invalid_duration", { text = value })
 		end
 

@@ -26,6 +26,8 @@ TEST("duration", function()
 
 	CASE("zero")
 	CHECK(parse("0") == 0)
+	CHECK(parse("0s") == 0)
+	CHECK(parse("0h 0m") == 0)
 
 	CASE("trailing junk is rejected")
 	CHECK(parse("10m garbage") == nil)
@@ -40,6 +42,7 @@ TEST("duration", function()
 	CASE("missing unit is rejected")
 	CHECK(parse("10") == nil)
 	CHECK(parse("") == nil)
+	CHECK(parse(" , ") == nil)
 end)
 
 return nil
