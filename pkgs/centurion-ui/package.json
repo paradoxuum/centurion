@@ -11,6 +11,7 @@
     "src",
     "vide/src",
     "vide/init.luau",
+    "vide/LICENSE.md",
     "*.luau",
     "!src/stories",
     "!wally.toml",
