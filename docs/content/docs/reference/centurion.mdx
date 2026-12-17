@@ -15,7 +15,7 @@ type Command<T...> = {
     callback:    (ctx: ExecutionContext, T...) -> ...any,
     description: string?,
     arguments:   (() -> T...)?,
-    guards:      { string | Guard }?,
+    guards:      { read [number]: string | Guard }?,
     roles:       { string }?,
     permissions: { string }?,
 }
@@ -26,7 +26,7 @@ type Command<T...> = {
 | `callback` | `(ctx, ...args) -> ...any` | Runs when the command is executed. Return a string to auto-reply. |
 | `description` | `string?` | Shown in the terminal UI and suggestions. |
 | `arguments` | `() -> T...` | Returns argument definitions in order. Omit for commands with no arguments. |
-| `guards` | `{ string \| Guard }?` | Guards to run before the callback. Each entry is a guard name (string) or an inline guard function. |
+| `guards` | `{ read [number]: string \| Guard }?` | Guards to run before the callback. Each entry is a guard name (string) or an inline guard function. |
 | `roles` | `{ string }?` | Roles required to execute the command. |
 | `permissions` | `{ string }?` | Named permissions required to execute the command. |
 
