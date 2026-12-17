@@ -7,7 +7,11 @@ icon: Layers
 ## Moderation Commands
 
 Kick, warn, and ban commands typically share the same shape: a required target and an optional reason.
-Define optional arguments after required ones using `optional`.
+Define optional arguments after required ones using `optional`, and wrap the reason in `rest` so it can be more than one word.
+
+`ban` turns off `@random` with the `random` option, so a typo can't ban a random player. It calls `Players:BanAsync`, which only works
+while `Players.BanningEnabled` is on. The call yields and can fail, so it's wrapped in `pcall`. Durations can be fractional, such as `1.5h`,
+and `BanAsync` takes whole seconds, so the duration is rounded down.
 
 <CodeBlockTabs groupId="lang" defaultValue="luau" persist>
   <CodeBlockTabsList>
@@ -16,45 +20,61 @@ Define optional arguments after required ones using `optional`.
   </CodeBlockTabsList>
   <CodeBlockTab value="luau">
 ```lua
+local Players = game:GetService("Players")
+
 centurion.command("kick", {
     description = "Kick a player from the server",
     roles = { "moderator" },
     arguments = function()
         return centurion.args.player("target"),
-            centurion.optional(centurion.args.string("reason", "Reason for kick"))
+            centurion.optional(centurion.rest(centurion.args.string("reason", "Reason for kick")))
     end,
 }):callback(function(ctx, target, reason)
-    target:Kick(reason or "You were kicked.")
-    ctx.reply("Kicked " .. target.Name)
+    target:Kick(if reason then table.concat(reason, " ") else "You were kicked.")
+    ctx.reply(`Kicked {target.Name}`)
 end)
 
 centurion.command("ban", {
     description = "Ban a player for a duration",
     roles = { "moderator" },
     arguments = function()
-        return centurion.args.player("target"),
+        return centurion.args.player("target", "Who to ban", nil, { random = false }),
             centurion.args.duration("duration", "How long to ban"),
-            centurion.optional(centurion.args.string("reason", "Reason for ban"))
+            centurion.optional(centurion.rest(centurion.args.string("reason", "Reason for ban")))
     end,
 }):callback(function(ctx, target, duration, reason)
-    -- apply ban with expiry = os.time() + duration
-    ctx.reply(string.format("Banned %s for %ds", target.Name, duration))
+    local ok, err = pcall(function()
+        Players:BanAsync({
+            UserIds = { target.UserId },
+            Duration = math.max(1, math.floor(duration)),
+            DisplayReason = if reason then table.concat(reason, " ") else "You were banned.",
+            PrivateReason = `Banned by {ctx.executor.Name}`,
+        })
+    end)
+
+    if not ok then
+        ctx.error(`Couldn't ban {target.Name}: {err}`)
+        return
+    end
+
+    ctx.reply(`Banned {target.Name} for {math.floor(duration)}s`)
 end)
 ```
   </CodeBlockTab>
   <CodeBlockTab value="ts">
 ```ts
-import { register_command, args, optional } from "@rbxts/centurion";
+import { register_command, args, optional, rest } from "@rbxts/centurion";
+import { Players } from "@rbxts/services";
 
 register_command("kick", {
     description: "Kick a player from the server",
     roles: ["moderator"],
     arguments: () => [
         args.player("target"),
-        optional(args.string("reason", "Reason for kick")),
+        optional(rest(args.string("reason", "Reason for kick"))),
     ],
     callback: (ctx, target, reason) => {
-        target.Kick(reason ?? "You were kicked.");
+        target.Kick(reason?.join(" ") ?? "You were kicked.");
         ctx.reply(`Kicked ${target.Name}`);
     },
 });
@@ -63,13 +83,26 @@ register_command("ban", {
     description: "Ban a player for a duration",
     roles: ["moderator"],
     arguments: () => [
-        args.player("target"),
+        args.player("target", "Who to ban", undefined, { random: false }),
         args.duration("duration", "How long to ban"),
-        optional(args.string("reason", "Reason for ban")),
+        optional(rest(args.string("reason", "Reason for ban"))),
     ],
     callback: (ctx, target, duration, reason) => {
-        // apply ban with expiry = os.time() + duration
-        ctx.reply(`Banned ${target.Name} for ${duration}s`);
+        const [ok, err] = pcall(() =>
+            Players.BanAsync({
+                UserIds: [target.UserId],
+                Duration: math.max(1, math.floor(duration)),
+                DisplayReason: reason?.join(" ") ?? "You were banned.",
+                PrivateReason: `Banned by ${ctx.executor.Name}`,
+            }),
+        );
+
+        if (!ok) {
+            ctx.error(`Couldn't ban ${target.Name}: ${err}`);
+            return;
+        }
+
+        ctx.reply(`Banned ${target.Name} for ${math.floor(duration)}s`);
     },
 });
 ```
