@@ -31,6 +31,7 @@ See the [migration guide](https://centurion.paradoxum.dev/docs/guides/migration)
 - Argument types can have a `check` function, used instead of `transform` while typing so that types which are slow or yield stay responsive. `check_args` runs it.
 - Argument types can take options, passed as the fourth parameter of the declarator. `transform` and `suggestions` receive the argument to read them from. The player types use this to turn off `@random`, `@all` and `@others`, e.g. `args.players("targets", nil, nil, { random = false, all = false })`.
 - Suggestions can be tables with a `description` shown next to them and `aliases` they can also be found by. Player suggestions show display names, and typing a display name finds them.
+- Command names ignore case, both when typed and when passed to `execute_command`.
 - Unknown commands respond with `Unknown command`, as do commands the player can't run when `hide` is set (the default).
 - Command definitions are validated at registration, so unknown argument types, optional arguments before required ones, misplaced `rest` arguments, unknown guards, unknown roles and role restrictions on client-registered commands are load-time errors. Registering a role twice is also an error.
 - `on_command_register`, `on_command_unregister`, `on_command_execute`, `on_command_fail` and `on_roles_changed` events. `on_command_fail` reports commands stopped by a missing command, a permission check, a guard, an invalid argument or a callback error, with the reason.

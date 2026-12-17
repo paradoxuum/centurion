@@ -326,6 +326,9 @@ TEST("execute from a client", function()
 	CHECK(res.reply == nil and res.error == nil)
 	CHECK(res.executor == dana and res.command == "sx" and res.input == "sx  hi")
 
+	CASE("the command name ignores case")
+	CHECK((run("SX", { "hi" }, "SX hi") :: any).response.message == "hi|SX hi")
+
 	CASE("input that doesn't match the command is replaced")
 	table.clear(logged)
 	CHECK((run("sx", { "hi" }, "help") :: any).response.message == "hi|sx hi")

@@ -118,7 +118,16 @@ end
 
 -- `input` is the raw, untokenized string the executor submitted. Pass it
 -- whenever it's available so that `ctx.input` keeps the original quoting.
-local function execute(executor: Player, name: string, raw_args: { string }?, input: string?): types.ExecutionContext
+local function execute(
+	executor: Player,
+	given_name: string,
+	raw_args: { string }?,
+	input: string?
+): types.ExecutionContext
+	-- names ignore case like typed input does, and from here on are the name as
+	-- registered. one that isn't registered is kept as given for the response
+	local name = if commands[given_name] ~= nil then given_name else by_lower[given_name:lower()] or given_name
+
 	-- normalised up front so the network handler always gets a table too
 	local args = raw_args or {}
 	local command = commands[name]

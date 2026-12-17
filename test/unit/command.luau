@@ -64,6 +64,15 @@ TEST("execute", function()
 	CASE("runs a command with no restrictions")
 	CHECK(ctx.response and ctx.response.success and message(ctx) == "hi")
 
+	CASE("command names ignore case")
+	local upper = centurion.execute_command(alice, "ECHO", { "hi" })
+	CHECK(message(upper) == "hi")
+	CHECK(upper.command == "echo" and upper.input == "echo hi")
+
+	CASE("an unknown name is reported as given")
+	local unknown = centurion.execute_command(alice, "NOPE")
+	CHECK(message(unknown) == "Unknown command" and unknown.command == "NOPE")
+
 	CASE("resolves player arguments through Players")
 	centurion.set_roles(alice, { "moderator" })
 	CHECK(message(centurion.execute_command(alice, "kick", { "bob" })) == "kicked Bob")

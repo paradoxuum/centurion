@@ -361,7 +361,8 @@ centurion.execute_command(executor: Player, name: string, args: { string }?, inp
 ```
 
 Executes a command programmatically. If executed on the client, server-side commands are forwarded to the server via the network handler.
-`name` must be the name as it was registered, including its case. Use [`resolve_command`](#resolve_command) to get it from typed input.
+`name` ignores case, like typed input, and the context reports the name as it was registered. To run typed input, split it into a
+name and arguments with [`resolve_command`](#resolve_command).
 
 Execution runs the permission check, then global guards, then the command's guards, then transforms the arguments and calls the callback.
 The permission check is repeated before the callback, since guards and transforms can yield.

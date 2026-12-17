@@ -80,7 +80,6 @@ A few things to know:
 
 - **There's always a player.** The first argument is who the command runs as, and their permissions apply. To do something without
   a player, move the work into a function that both the command and your code call.
-- **Names are exact.** Unlike typed input, `name` must match the registered name, including its case.
 - **The response can be missing.** A command that succeeds without replying has no `ctx.response`.
 - **Rate limits don't apply on the server.** They only cover commands sent by clients.
 - **On the client, the result can't reply.** A command that ran on the server comes back without `reply` and `error`, so only read
