@@ -5,3 +5,7 @@ packages:
 allowBuilds:
   esbuild: true
 
+# nitro imports packages it only lists as dev dependencies, so it can only find
+# them through hoisting, which the global virtual store (the pnpm 13 default)
+# leaves out
+virtualStoreType: project
