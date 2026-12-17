@@ -1,4 +1,4 @@
-# Publish with scripts/pesde-publish.sh, not directly. It stages the package
+# Publish with scripts/pesde-publish.luau, not directly. It stages the package
 # with shims that point src's sibling requires (../centurion, ../vide) at
 # pesde's roblox_packages folder.
 name = "paradoxuum/centurion_ui"

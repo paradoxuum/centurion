@@ -9,14 +9,14 @@
 	submodule npm ships.
 
 	Run from the repository root:
-	lune run scripts/pesde-publish [--dry-run]
+	lune run scripts/pesde-publish [package...] [--dry-run]
+
+	Publishes every package unless some are named, e.g. `centurion-ui` for a
+	release of the UI alone. pesde rejects versions that already exist.
 ]]
 
 local fs = require("@lune/fs")
-local process = require("@lune/process")
-
--- centurion first: centurion-ui depends on the version it publishes.
-local PACKAGES = { "centurion", "centurion-ui" }
+local staging = require("./staging")
 
 local CENTURION_SHIM = [[
 local centurion = require("./roblox_packages/centurion")
@@ -45,67 +45,29 @@ export type Context<T> = vide.Context<T>
 return vide
 ]]
 
-local function run(program: string, args: { string }, cwd: string)
-	local result = process.exec(program, args, { cwd = cwd, stdio = "inherit" })
-	if not result.ok then
-		error(`{program} {table.concat(args, " ")} exited with code {result.code}`, 0)
-	end
-end
+staging.publish_staged({
+	name = "pesde",
 
-local function stage(root: string, dir: string)
-	fs.writeDir(`{dir}/pkgs`)
-	fs.copy(`{root}/pesde.toml`, `{dir}/pesde.toml`)
-	-- So rokit resolves lune when pesde checks its version.
-	fs.copy(`{root}/rokit.toml`, `{dir}/rokit.toml`)
+	stage = function(root, dir)
+		staging.copy_packages(root, dir, { "pesde.toml" })
+		fs.copy(`{root}/pesde.toml`, `{dir}/pesde.toml`)
+		-- So rokit resolves lune when pesde checks its version.
+		fs.copy(`{root}/rokit.toml`, `{dir}/rokit.toml`)
 
-	for _, pkg in PACKAGES do
-		local from = `{root}/pkgs/{pkg}`
-		local to = `{dir}/pkgs/{pkg}`
-		fs.writeDir(to)
-		fs.copy(`{from}/src`, `{to}/src`)
-		fs.copy(`{from}/pesde.toml`, `{to}/pesde.toml`)
-		fs.copy(`{root}/README.md`, `{to}/README.md`)
-		fs.copy(`{root}/LICENSE.md`, `{to}/LICENSE.md`)
-	end
+		local ui = `{dir}/pkgs/centurion-ui`
+		fs.writeFile(`{ui}/centurion.luau`, CENTURION_SHIM)
+		fs.writeFile(`{ui}/vide.luau`, VIDE_SHIM)
+	end,
 
-	local ui = `{dir}/pkgs/centurion-ui`
-	fs.removeDir(`{ui}/src/stories`)
-	fs.writeFile(`{ui}/centurion.luau`, CENTURION_SHIM)
-	fs.writeFile(`{ui}/vide.luau`, VIDE_SHIM)
-end
+	publish = function(dir, packages, dry_run)
+		staging.run("pesde", { "install" }, dir)
 
-local function publish(dir: string, dry_run: boolean)
-	run("pesde", { "install" }, dir)
-
-	local args = { "publish", "-y" }
-	if dry_run then
-		table.insert(args, "--dry-run")
-	end
-	for _, pkg in PACKAGES do
-		run("pesde", args, `{dir}/pkgs/{pkg}`)
-	end
-end
-
-local root = string.gsub(process.cwd, "[/\\]$", "")
-if not fs.isFile(`{root}/pesde.toml`) or not fs.isDir(`{root}/pkgs/centurion-ui`) then
-	print("Run this from the repository root: lune run scripts/pesde-publish")
-	process.exit(1)
-end
-
-local dry_run = table.find(process.args, "--dry-run") ~= nil
-local tmp = string.gsub(process.env.TMPDIR or process.env.TEMP or "/tmp", "[/\\]$", "")
-local dir = `{tmp}/centurion-pesde-{os.time()}`
-
-local ok, err = pcall(function()
-	stage(root, dir)
-	publish(dir, dry_run)
-end)
-
-if fs.isDir(dir) then
-	fs.removeDir(dir)
-end
-
-if not ok then
-	print(err)
-	process.exit(1)
-end
+		local args = { "publish", "-y" }
+		if dry_run then
+			table.insert(args, "--dry-run")
+		end
+		for _, pkg in packages do
+			staging.run("pesde", args, `{dir}/pkgs/{pkg}`)
+		end
+	end,
+})
