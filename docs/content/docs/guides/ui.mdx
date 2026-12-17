@@ -77,13 +77,13 @@ CenturionUI.configure({
 
 | Option | Type | Description |
 | --- | --- | --- |
-| `hide_on_lost_focus` | `boolean` | Close the terminal when clicking outside of it |
-| `activation_keys` | `KeyCode[]` | Keys used to open or close the terminal |
-| `theme` | `Theme` | The terminal's color theme |
+| `hide_on_lost_focus` | `boolean` | Close the terminal when clicking outside of it (default: true) |
+| `activation_keys` | `KeyCode[]` | Keys used to open or close the terminal (default: `F2`) |
+| `theme` | `Theme` | The terminal's color theme (default: `mocha`) |
 | `font` | `Font` | Font used for all terminal text |
 | `transparency` | `number` | Background transparency of the terminal (default: 0.1) |
-| `text_size` | `number` | Primary text size |
-| `subtext_size` | `number` | Secondary text size (command/argument descriptions) |
+| `text_size` | `number` | Primary text size (default: 19) |
+| `subtext_size` | `number` | Secondary text size for command and argument descriptions (default: 16) |
 | `visible_suggestions` | `number` | Number of autocomplete entries visible at once; more can be scrolled to (default: 5) |
 | `max_suggestions` | `number` | Maximum number of autocomplete entries that can be scrolled through (default: 50) |
 | `header_title` | `string` | Title shown in the terminal header (default: "Centurion") |
@@ -213,7 +213,8 @@ CenturionUI.configure({ theme: myTheme });
 
 ## Opening and Closing
 
-The terminal can also be controlled from code, for example from a button on mobile.
+The terminal can also be opened and closed from code. Touch devices and consoles have no `F2` key, so players on them need a button or
+another input that calls `open()` or `toggle()`.
 
 <CodeBlockTabs groupId="lang" defaultValue="luau" persist>
   <CodeBlockTabsList>
@@ -237,6 +238,24 @@ print(CenturionUI.is_open());
 ```
   </CodeBlockTab>
 </CodeBlockTabs>
+
+## Controls
+
+### Keyboard
+
+| Key | Action |
+| --- | --- |
+| Tab | Complete the selected suggestion |
+| Up/Down | Select a suggestion. Up from the first one, or either key when there are none, browses command history |
+| Left Shift + Up/Down | Browse command history, even while there are suggestions |
+| Enter | Run the command, or close the terminal if the input is empty |
+
+Clicking a suggestion completes it, and clicking an entry in the command log puts its command back in the input.
+
+### Touch
+
+Suggestions are shown as a row of chips that scrolls sideways. Tap a chip to complete it, or hold it to see its description. The header has a
+`Close` button, since there's no key to close the terminal with.
 
 ### Consoles
 
@@ -306,6 +325,69 @@ CenturionUI.configure({
 See the [reference](/docs/reference/centurion-ui#translations) for every string. To use one language for everyone, set `locale`, e.g. `configure({ locale = "en-us" })`.
 
 Command names, and your commands' replies and errors, are shown as they are.
+
+### Your Argument Types
+
+An error from a [custom argument type](/docs/guides/arguments#custom-types) can be translated if it has a `key`. Add it next to the English
+text, with any values in `params`, then add a string for that key to `translations`. Suggestion descriptions work the same way, with a
+`description_key`.
+
+<CodeBlockTabs groupId="lang" defaultValue="luau" persist>
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="luau">Luau</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="ts">TypeScript</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="luau">
+```lua
+-- shared, where the type is registered
+local item = centurion.register_type("item", {
+    transform = function(text): centurion.Result<string>
+        if not items[text] then
+            return {
+                success = false,
+                error = `No item named '{text}'`,
+                key = "item_not_found",
+                params = { text = text },
+            }
+        end
+        return { success = true, value = text }
+    end,
+})
+
+-- client
+centurion_ui.configure({
+    translations = {
+        es = { item_not_found = "No hay ningún objeto llamado '{text}'" },
+    },
+})
+```
+  </CodeBlockTab>
+  <CodeBlockTab value="ts">
+```ts
+// shared, where the type is registered
+const item = register_type<string>("item", {
+    transform: (text) => {
+        if (!items.has(text)) {
+            return {
+                success: false,
+                error: `No item named '${text}'`,
+                key: "item_not_found",
+                params: { text },
+            };
+        }
+        return { success: true, value: text };
+    },
+});
+
+// client
+CenturionUI.configure({
+    translations: {
+        es: { item_not_found: "No hay ningún objeto llamado '{text}'" },
+    },
+});
+```
+  </CodeBlockTab>
+</CodeBlockTabs>
 
 ### Your Descriptions
 

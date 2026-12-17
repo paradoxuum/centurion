@@ -7,7 +7,7 @@ const samples = {
 		file: "commands.luau",
 		code: `local centurion = require(path.to.centurion)
 
-centurion.create_role("moderator", 50, { "kick" })
+centurion.create_role("moderator", { permissions = { "kick" } })
 
 centurion.register_command("kick", {
     description = "Kick a player from the server",

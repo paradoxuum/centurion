@@ -33,7 +33,7 @@ end)
 centurion.register_command("respawn", {
     guards = { "in-game" },
     callback = function(ctx)
-        ctx.executor:LoadCharacter()
+        ctx.executor:LoadCharacterAsync()
         ctx.reply("Respawned!")
     end,
 })
@@ -54,7 +54,7 @@ register_guard("in-game", (ctx) => {
 register_command("respawn", {
     guards: ["in-game"],
     callback: (ctx) => {
-        ctx.executor.LoadCharacter();
+        ctx.executor.LoadCharacterAsync();
         ctx.reply("Respawned!");
     },
 });
@@ -226,9 +226,12 @@ register_classes();
 
 ## Guard Execution Order
 
-1. Global guards (in registration order)
-2. Per-command guards (in declaration order)
-3. Command callback
+1. Permission check
+2. Global guards (in registration order)
+3. Per-command guards (in declaration order)
+4. Arguments are transformed
+5. Permission check again, since guards and transforms can yield
+6. Command callback
 
 If any guard returns `false` or throws, execution stops and no further guards or the callback are called.
 
@@ -236,4 +239,5 @@ A guard that returns `false` should call `ctx.error` to tell the player why; oth
 A guard that throws is logged as an error, and the player sees `Failed to execute command.`
 Use [`set_logger`](/docs/reference/centurion#set_logger) to send these logs somewhere other than the output.
 
-Guards run after the permission check and before arguments are transformed, so `ctx.arguments` holds the raw argument strings.
+Guards run before arguments are transformed, so `ctx.arguments` holds the raw argument strings. To check an argument's value, do it in the
+callback instead.

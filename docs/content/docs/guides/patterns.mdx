@@ -78,7 +78,10 @@ register_command("ban", {
 
 ## Commands with Guards and Roles
 
-Use `roles` to restrict a command to specific roles, and `guards` for runtime checks that go beyond role membership — for example, checking that the executor is not targeting themselves.
+Use `roles` to restrict a command to specific roles, and `guards` for runtime checks that go beyond role membership, such as a cooldown.
+
+Guards run before arguments are transformed, so they only see the raw text. Checks on an argument's value, such as making sure that the
+executor isn't targeting themselves, belong in the callback.
 
 <CodeBlockTabs groupId="lang" defaultValue="luau" persist>
   <CodeBlockTabsList>
@@ -87,26 +90,38 @@ Use `roles` to restrict a command to specific roles, and `guards` for runtime ch
   </CodeBlockTabsList>
   <CodeBlockTab value="luau">
 ```lua
-centurion.register_guard("not-self", function(ctx)
-    -- guard receives ctx but not the parsed args
-    -- check the raw argument tokens instead
-    local target_name = ctx.arguments[1]
-    if target_name == nil then return true end
-    if target_name == "@me" or target_name == "." then
-        ctx.error("You cannot target yourself")
+local COOLDOWN = 5
+local last_used: { [Player]: number } = {}
+
+centurion.register_guard("cooldown", function(ctx)
+    local now = os.clock()
+    local last = last_used[ctx.executor]
+    if last and now - last < COOLDOWN then
+        ctx.error("Wait a few seconds before using this again.")
         return false
     end
+
+    last_used[ctx.executor] = now
     return true
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    last_used[player] = nil
 end)
 
 centurion.command("kick", {
     roles = { "moderator" },
-    guards = { "not-self" },
+    guards = { "cooldown" },
     arguments = function()
         return centurion.args.player("target"),
             centurion.optional(centurion.args.string("reason"))
     end,
 }):callback(function(ctx, target, reason)
+    if target == ctx.executor then
+        ctx.error("You cannot target yourself.")
+        return
+    end
+
     target:Kick(reason or "You were kicked.")
     ctx.reply("Kicked " .. target.Name)
 end)
@@ -115,25 +130,38 @@ end)
   <CodeBlockTab value="ts">
 ```ts
 import { register_guard, register_command, args, optional } from "@rbxts/centurion";
+import { Players } from "@rbxts/services";
 
-register_guard("not-self", (ctx) => {
-    const targetName = ctx.arguments[0];
-    if (targetName === undefined) return true;
-    if (targetName === "@me" || targetName === ".") {
-        ctx.error("You cannot target yourself");
+const COOLDOWN = 5;
+const lastUsed = new Map<Player, number>();
+
+register_guard("cooldown", (ctx) => {
+    const now = os.clock();
+    const last = lastUsed.get(ctx.executor);
+    if (last !== undefined && now - last < COOLDOWN) {
+        ctx.error("Wait a few seconds before using this again.");
         return false;
     }
+
+    lastUsed.set(ctx.executor, now);
     return true;
 });
 
+Players.PlayerRemoving.Connect((player) => lastUsed.delete(player));
+
 register_command("kick", {
     roles: ["moderator"],
-    guards: ["not-self"],
+    guards: ["cooldown"],
     arguments: () => [
         args.player("target"),
         optional(args.string("reason")),
     ],
     callback: (ctx, target, reason) => {
+        if (target === ctx.executor) {
+            ctx.error("You cannot target yourself.");
+            return;
+        }
+
         target.Kick(reason ?? "You were kicked.");
         ctx.reply(`Kicked ${target.Name}`);
     },

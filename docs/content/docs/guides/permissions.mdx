@@ -69,7 +69,7 @@ update_role("moderator", { permissions: ["kick", "ban", "mute"] });
 ### Deleting Roles
 
 `delete_role` removes a role and takes it away from every player who has it. A role that other roles inherit from, or that's a default
-role, can't be deleted until those are removed first. A command that still requires a deleted role can't be run by anyone.
+role, can't be deleted until those are removed first. [`on_roles_changed`](#listening-to-role-changes) fires for each player who had it. A command that still requires a deleted role can't be run by anyone.
 
 ## Restricting Commands
 
@@ -160,8 +160,6 @@ register_command("kick", {
   </CodeBlockTabsList>
   <CodeBlockTab value="luau">
 ```lua
-local Players = game:GetService("Players")
-
 -- set roles (replaces existing)
 centurion.set_roles(player, { "moderator" })
 
@@ -212,7 +210,7 @@ Roles are usually loaded from a DataStore when a player joins. Since default rol
 replaces the roles you saved, and `get_roles` returns exactly what you should save back.
 
 If the player leaves before their roles finish loading, `set_roles`, `add_roles` and `remove_roles` do nothing for them, so a slow load
-can't leave roles behind for a player who's gone.
+can't leave roles behind for a player who's gone. A player's roles are also cleared for you when they leave.
 
 ## Default Roles
 
@@ -301,6 +299,8 @@ set_permission_options({
 
 ## Listening to Role Changes
 
+`on_roles_changed` fires when a player's assigned roles change. Editing a role or changing the default roles doesn't fire it.
+
 <CodeBlockTabs groupId="lang" defaultValue="luau" persist>
   <CodeBlockTabsList>
     <CodeBlockTabsTrigger value="luau">Luau</CodeBlockTabsTrigger>
@@ -360,5 +360,3 @@ register_classes();
 Decorators on a method add to the ones on its class rather than replacing them. Since roles and permissions are any-of, `ban` can be run
 by moderators (from the class's `@Role`) **or** by anyone with the `ban` permission. To restrict a command further than its class, put it
 in a separate class.
-
-Player cleanup (removing role data on disconnect) is handled automatically by the permission module.

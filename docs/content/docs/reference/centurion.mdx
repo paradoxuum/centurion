@@ -103,10 +103,11 @@ earlier argument's `transform` is slow or yields, such as one that looks up a us
 case, work from the entry's text instead, or cache the values you look up.
 
 `check` is optional, and is used instead of `transform` by `check_args`, which the terminal UI runs while typing. It returns an error
-message, or `nil` if the text could be valid. Give it to types whose `transform` is slow or yields. See
+message or an `Err`, or `nil` if the text could be valid. Give it to types whose `transform` is slow or yields. See
 [Checking While Typing](/docs/guides/arguments#checking-while-typing).
 
 `register_type` and `register_list_type` infer `T` from `transform`, so the declarator they return is typed as `ArgumentFn<T>` without needing a cast.
+In Luau, annotate what `transform` returns as `centurion.Result<T>` so that plain tables are recognised as a `Result`.
 If `transform` annotates `arg` as `Argument<O>`, they infer `O` too, and the declarator only accepts options of that type.
 
 ---
@@ -154,7 +155,7 @@ type UserInfo = {
 
 ### `ExecutionContext`
 
-Passed as the first argument to every command callback.
+Passed as the first argument to every command callback. In Luau, it's exported as `centurion.Context`.
 
 ```lua
 type ExecutionContext = {
@@ -191,6 +192,8 @@ Any return value other than `true` or `false` halts execution and is logged at t
 ```lua
 type Guard = (context: ExecutionContext) -> boolean
 ```
+
+In TypeScript, this type is called `GuardCallback`, since `Guard` is the decorator.
 
 ---
 
@@ -294,7 +297,8 @@ name can't differ from another registered name only in case.
 
 The command is validated before it's added. `register_command` errors if any name is already registered, an argument's type isn't
 registered, a required argument follows an optional one, a [`rest`](#rest) argument isn't last, or a [`num_args`](#num_args) count isn't a
-whole number of at least 1. It warns if the callback's parameter count (after `ctx`) doesn't match the number of declared arguments.
+whole number of at least 1. It also errors if a named guard or a role isn't registered, or if a command with `roles` or `permissions` is
+registered on the client. It warns if the callback's parameter count (after `ctx`) doesn't match the number of declared arguments.
 
 ---
 
@@ -339,8 +343,10 @@ centurion.execute_command(executor: Player, name: string, args: { string }?, inp
 ```
 
 Executes a command programmatically. If executed on the client, server-side commands are forwarded to the server via the network handler.
+`name` must be the name as it was registered, including its case. Use [`resolve_command`](#resolve_command) to get it from typed input.
 
 Execution runs the permission check, then global guards, then the command's guards, then transforms the arguments and calls the callback.
+The permission check is repeated before the callback, since guards and transforms can yield.
 The returned context's `response` holds the outcome. An unknown command, or one the executor can't run while `hide` is enabled, fails
 with `Unknown command`, so a hidden command can't be told apart from one that doesn't exist. A command that runs without replying
 returns a context with no response.
@@ -424,8 +430,8 @@ the log, so set it on both the server and the client if you want both.
 
 | Level | Logged when |
 | --- | --- |
-| `error` | A guard or command callback throws. `info.traceback` holds the stack trace from where the error was thrown. |
-| `warn` | Something is misconfigured but Centurion can carry on: a guard returns a non-boolean, a named guard was unregistered after a command used it, a callback's arity doesn't match its arguments, or a synced command couldn't be registered on the client. |
+| `error` | A guard, a type's `transform`, a command callback, or an `on_command_execute` or `on_command_fail` listener throws. `info.traceback` holds the stack trace from where the error was thrown. |
+| `warn` | Something is misconfigured but Centurion can carry on: a guard returns a non-boolean, a named guard was unregistered after a command used it, a callback's arity doesn't match its arguments, or a synced command couldn't be registered on the client. Also logged when a client sends raw input that doesn't match the command it's running, which is then discarded. |
 
 Invalid input from players, such as an argument that fails to transform, isn't logged. It's returned to the player as an error response instead.
 
@@ -492,7 +498,7 @@ Registers a custom argument type and returns an argument factory function. The f
 
 ```lua
 local positive_int = centurion.register_type("positive-int", {
-    transform = function(text)
+    transform = function(text): centurion.Result<number>
         local n = tonumber(text)
         if not n or n <= 0 or math.floor(n) ~= n then
             return { success = false, error = "Expected a positive integer" }
@@ -566,6 +572,9 @@ centurion.transform_args(executor: Player, input: { string }, args: { Argument }
 
 Transforms raw input tokens using the given argument definitions. Returns `{ success = true, value = { ... } }` on success, or `{ success = false, error = "..." }` on failure.
 
+It fails if a required argument is missing, a value doesn't transform, a `num_args` argument gets the wrong number of values, or there
+is more input than the arguments accept. Omitted optional arguments leave a `nil` at their index.
+
 ---
 
 ### `check_args`
@@ -613,9 +622,6 @@ Works out which of `count` input values each argument takes, the same way `trans
 indices per argument (empty when `last < first`), and the index of the first value no argument took. Anything from that index on is
 extra input that `transform_args` would reject.
 
-It fails if a required argument is missing, a value doesn't transform, a `num_args` argument gets the wrong number of values, or there
-is more input than the arguments accept. Omitted optional arguments leave a `nil` at their index.
-
 ---
 
 ### `result`
@@ -625,7 +631,8 @@ centurion.result.ok(value: T) -> Ok<T>
 centurion.result.err(message: string) -> Err
 ```
 
-Helpers for building the `Result` returned from a `transform` function.
+Helpers for building the `Result` returned from a `transform` function. To give an error a `key` so that a UI can translate it, return an
+[`Err`](#result) table instead.
 
 ---
 
@@ -832,7 +839,7 @@ centurion.events.on_roles_changed(player: Player, callback: (roles: { string }) 
 | `on_command_unregister` | A command is removed with `unregister_command`. Fires once per name removed, including each alias |
 | `on_command_execute` | A command's callback runs successfully. Doesn't fire if a permission check, guard, argument or the callback fails |
 | `on_command_fail` | A command is stopped before or while running. `reason` is the step it stopped at, see below |
-| `on_roles_changed` | A specific player's roles change via `set_roles`, `add_roles`, or `remove_roles`. Changing default roles doesn't fire it |
+| `on_roles_changed` | A specific player's roles change via `set_roles`, `add_roles` or `remove_roles`, or a role they have is deleted with `delete_role`. Changing default roles or editing a role doesn't fire it |
 
 ```lua
 type FailReason = "unknown" | "permission" | "guard" | "arguments" | "callback"
@@ -850,6 +857,9 @@ type FailReason = "unknown" | "permission" | "guard" | "arguments" | "callback"
 command, so they don't fire `on_command_fail`.
 
 Both events fire where the command is executed. A command run from the client that executes on the server fires them on the server.
+
+The terminal UI shows `Unknown command` without executing anything when the input doesn't name a command the client knows about. So typos, and
+commands hidden from the player by `hide`, don't fire `on_command_fail`.
 
 ---
 
@@ -898,7 +908,7 @@ Values that are turned off are rejected with an error and aren't suggested.
 | `args.brick_color` | `BrickColor` | Any Roblox BrickColor name, case-insensitive. |
 | `args.hex_color` | `Color3` | Six-digit hex string, with or without `#`, e.g. `#ff0000`. |
 | `args.rgb_color` | `Color3` | Three comma-separated components from 0 to 255, e.g. `255,0,0`. |
-| `args.team` | `Team` | Team name from `game.Teams`. |
+| `args.team` | `Team` | Team name from `game.Teams`, case-sensitive. |
 | `args.duration` | `number` | Duration string converted to seconds. See below. |
 | `args.vector2` | `Vector2` | Two comma-separated numbers, e.g. `10,20`. |
 | `args.vector3` | `vector` | Three comma-separated numbers, e.g. `0,10,0`. |

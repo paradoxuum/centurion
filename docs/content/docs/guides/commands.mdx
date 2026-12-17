@@ -137,12 +137,14 @@ Commands are checked when they're registered rather than when a player first run
 - a required argument comes after an optional one
 - a `rest` argument isn't the last argument
 - a `num_args` count isn't a whole number of at least 1
+- it uses a guard name or role that hasn't been registered
+- it has `roles` or `permissions` and is registered on the client, since those are only [checked on the server](/docs/guides/permissions#restricting-commands)
 
 It also warns if the callback takes a different number of arguments (after `ctx`) than `arguments` declares.
 
 ## Execution Context
 
-Every callback receives an `ExecutionContext` as its first argument.
+Every callback receives an `ExecutionContext` as its first argument. In Luau, the type is exported as `centurion.Context`.
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -156,6 +158,9 @@ Every callback receives an `ExecutionContext` as its first argument.
 
 - `ctx.reply(message)`: sends a success response
 - `ctx.error(message)`: sends an error response
+
+Only the last response is kept, so calling either one again replaces it. The terminal UI shows `Command executed` for a command that doesn't
+respond, and nothing at all for one that replies with an empty string.
 
 ## Groups
 

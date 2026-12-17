@@ -150,6 +150,21 @@ rest(args.string("tags"))
 optional(args.string("reason"))
 ```
 
+As in 1.x, an argument wrapped in `num_args` is passed to the callback as an array, even with a count of 1.
+
+### Extra input is rejected
+
+In 1.x, input after the last argument was ignored. In 2.x, it's an error, unless the last argument is wrapped in `rest`. If that argument is
+text that can contain spaces, such as a kick reason, either wrap it in `rest` and join the values, or have players quote it.
+
+```ts
+// Before: "kick Player being rude" passed "being" as the reason
+{ name: "reason", type: CenturionType.String }
+
+// After: the callback receives ["being", "rude"]
+rest(args.string("reason"))
+```
+
 ## Custom Types
 
 The `ArgumentType` interface has been redesigned. The `transform` function now returns a plain `Result` object
@@ -194,7 +209,8 @@ const myType = register_type<number>("positive-int", {
 Named guards are now registered with `register_guard`.
 In 1.x, global guards were passed through a config option; in 2.x, they are added with `add_global_guard`, which returns a function that removes the guard.
 
-The guard signature is unchanged — a function that receives `ExecutionContext` and returns `boolean`.
+A guard is still a function that receives the context and returns a `boolean`, but it now has to return `true` to pass. One that returns
+anything other than a boolean, such as a guard that forgets to return, stops the command and logs a warning.
 
 ```ts
 // Before — global guards in config
@@ -203,7 +219,7 @@ const server = Centurion.server({
 });
 
 // After
-import { register_guard, add_global_guard, registry } from "@rbxts/centurion";
+import { register_guard, add_global_guard } from "@rbxts/centurion";
 
 register_guard("admin-only", (ctx) => isAdmin(ctx.executor));
 add_global_guard((ctx) => {

@@ -8,6 +8,7 @@ icon: Braces
 
 The `arguments` field of a command is a function that returns the argument definitions.
 Each argument is created by calling an argument factory function with a name, optional description, and optional static suggestions.
+Static suggestions are shown after the ones its type provides.
 
 <CodeBlockTabs groupId="lang" defaultValue="luau" persist>
   <CodeBlockTabsList>
@@ -79,7 +80,7 @@ arguments: () => [args.player("target"), args.string("message")],
 | `args.brick_color` | `BrickColor` | Roblox BrickColor names (case-insensitive) |
 | `args.hex_color` | `Color3` | Six-digit hex color, with or without `#` (e.g. `#ff0000`) |
 | `args.rgb_color` | `Color3` | Three comma-separated components from 0 to 255 (e.g. `255,0,0`) |
-| `args.team` | `Team` | Team name from `game.Teams` |
+| `args.team` | `Team` | Team name from `game.Teams` (case-sensitive) |
 | `args.duration` | `number` | Duration string → seconds (e.g. `1h30m`) |
 | `args.vector2` | `Vector2` | Two comma-separated numbers (e.g. `10,20`) |
 | `args.vector3` | `vector` | Three comma-separated numbers (e.g. `0,10,0`) |
@@ -347,7 +348,10 @@ register_command("set_difficulty", {
 
 Register a custom argument type with `register_type`. The `transform` function receives the raw string, the executing player and the
 argument being transformed, and returns a `Result`.
-In Luau, `centurion.result.ok(value)` and `centurion.result.err(message)` build these for you.
+`result.ok(value)` and `result.err(message)` build these for you.
+
+In Luau, annotate what `transform` returns, as below. The value's type is inferred from it, and strict mode doesn't recognise a plain
+`{ success = true, value = n }` table as a `Result` without it.
 
 <CodeBlockTabs groupId="lang" defaultValue="luau" persist>
   <CodeBlockTabsList>
@@ -357,7 +361,7 @@ In Luau, `centurion.result.ok(value)` and `centurion.result.err(message)` build 
   <CodeBlockTab value="luau">
 ```lua
 local positive_int = centurion.register_type("positive-integer", {
-    transform = function(text)
+    transform = function(text): centurion.Result<number>
         local n = tonumber(text)
         if n == nil or n <= 0 or math.floor(n) ~= n then
             return { success = false, error = "Expected a positive integer, got: " .. text }
@@ -418,7 +422,7 @@ Provide a `suggestions` function to power tab completion for your custom type.
   <CodeBlockTab value="luau">
 ```lua
 local map_type = centurion.register_type("map", {
-    transform = function(text)
+    transform = function(text): centurion.Result<string>
         -- validate...
         return { success = true, value = text }
     end,
@@ -478,7 +482,7 @@ a single string.
   <CodeBlockTab value="luau">
 ```lua
 local tags_type = centurion.register_list_type("tags", {
-    transform = function(texts)
+    transform = function(texts): centurion.Result<{ string }>
         -- texts is a { string } array split by commas
         return { success = true, value = texts }
     end,
@@ -560,7 +564,7 @@ clamped("volume", "The volume", undefined, { min: 0, max: 1 });
 
 The terminal UI checks arguments as they're typed to highlight invalid input, which runs each type's `transform`. If a `transform` is slow
 or yields, for example by looking something up on the web or in a DataStore, give the type a `check` function too. While typing, `check`
-is used instead: it receives the same parameters and returns an error message, or `nil` if the text could be valid. `transform` still runs
+is used instead: it receives the same parameters and returns an error message or an `Err`, or `nil` if the text could be valid. `transform` still runs
 when the command is executed. A type whose `transform` yields needs a `check`, because the UI can't wait for it.
 
 <CodeBlockTabs groupId="lang" defaultValue="luau" persist>
@@ -571,7 +575,7 @@ when the command is executed. A type whose `transform` yields needs a `check`, b
   <CodeBlockTab value="luau">
 ```lua
 local item = centurion.register_type("item", {
-    transform = function(text)
+    transform = function(text): centurion.Result<Item>
         local found = fetch_item(text) -- yields
         if not found then
             return centurion.result.err(`No item named '{text}'`)

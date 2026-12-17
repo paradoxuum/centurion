@@ -123,7 +123,7 @@ const script: Step[] = [
 			prefix: "",
 		},
 	},
-	{ kind: "type", text: "0 50 0" },
+	{ kind: "type", text: "0,50,0" },
 	{ kind: "wait", ms: 450 },
 	{ kind: "submit", success: true, message: "Teleported to (0, 50, 0)" },
 	{ kind: "wait", ms: 1100 },
@@ -142,13 +142,13 @@ const script: Step[] = [
 		kind: "suggest",
 		state: {
 			usage: { command: "kick", args: kickArgs, index: 0 },
-			error: 'Invalid player: "Guest"',
+			error: "Invalid value for 'target': Player 'Guest' not found.",
 			options: [],
 			prefix: "Guest",
 		},
 	},
 	{ kind: "wait", ms: 700 },
-	{ kind: "submit", success: false, message: 'Invalid player: "Guest"' },
+	{ kind: "submit", success: false, message: "Invalid value for 'target': Player 'Guest' not found." },
 	{ kind: "wait", ms: 2400 },
 ];
 
@@ -156,7 +156,7 @@ const script: Step[] = [
 const staticLogs: Log[] = [
 	{
 		id: 2,
-		command: "to 0 50 0",
+		command: "to 0,50,0",
 		success: true,
 		message: "Teleported to (0, 50, 0)",
 		time: "12:01 PM",

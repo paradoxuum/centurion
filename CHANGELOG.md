@@ -14,7 +14,7 @@ See the [migration guide](https://centurion.paradoxum.dev/docs/guides/migration)
 - `CommandContext` is now `ExecutionContext`, and `ctx.text` is now `ctx.input`. `ctx.input` is the raw input string, including for commands run on the server from the client.
 - Arguments are created with factory functions (`args.player("target", "The player")`) instead of objects with a `CenturionType`, and are returned from an `arguments` function.
 - `optional`, `num_args` and `rest` are wrapper functions instead of argument fields. Any argument wrapped in `num_args` is passed to the callback as an array, even with a count of 1.
-- Only `rest` arguments consume the remaining input. Previously the last argument was implicitly greedy; extra input is now rejected with an error.
+- Input after the last argument is rejected with an error instead of being ignored. Use `rest` for an argument that takes all of the remaining input.
 - Custom types are registered with `register_type(name, { transform, suggestions })`, which returns an argument factory. `transform` returns a plain `Result`, and `TransformResult` and the `expensive` option are removed: give slow types a `check` instead.
 - Global guards are added with `add_global_guard`, which returns a function that removes the guard, instead of being passed through config.
 - Guards must return `true` to pass. A guard that returns anything other than a boolean denies execution and logs a warning.
