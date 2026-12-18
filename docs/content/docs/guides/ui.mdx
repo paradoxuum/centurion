@@ -97,6 +97,7 @@ CenturionUI.configure({
 | `locale` | `string` | Locale to use instead of the player's own |
 | `translations` | `Translations` | Adds or overrides translations of the terminal's text and Centurion's errors |
 | `auto_localize` | `boolean` | Let Roblox translate your commands' descriptions (default: true) |
+| `translate_description` | `(description, locale) -> string?` | Translates your commands' descriptions yourself |
 
 ## Built-in Commands
 
@@ -398,9 +399,54 @@ Roblox can translate the descriptions of your commands and their arguments for y
 
 A description has to be shown once to be captured, so players see the original until it's been translated. For commands few players can use, capture them yourself: start Automatic Text Capture in Studio, then look through your commands in the terminal. You can correct a translation, or write your own, in the localization table.
 
-The terminal only offers Roblox these descriptions, so what players type, command output and player names don't end up in your table. Descriptions stay as they are when `locale` is set, since Roblox always translates to the player's own language.
+The terminal only offers Roblox these descriptions, so what players type, command output and player names don't end up in your table. Roblox doesn't translate descriptions when `locale` is set, since it always translates to the player's own language.
 
 To keep your descriptions out of the table, e.g. for internal commands or to save translation quota, use `configure({ auto_localize = false })`. The built-in translations still apply.
+
+#### Translating Them Yourself
+
+Use `translate_description` to translate descriptions without Roblox, such as with your own translations or when `locale` is set. It's called with the description of a command or argument, including those from the server, and the terminal's locale in lowercase.
+
+<CodeBlockTabs groupId="lang" defaultValue="luau" persist>
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="luau">Luau</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="ts">TypeScript</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="luau">
+```lua
+local descriptions = {
+    es = { ["Kick a player"] = "Expulsa a un jugador" },
+}
+
+centurion_ui.configure({
+    translate_description = function(description, locale)
+        -- `es-mx` and `es-es` both use `es`
+        local strings = descriptions[locale:match("^%a+")]
+        return strings and strings[description]
+    end,
+})
+```
+  </CodeBlockTab>
+  <CodeBlockTab value="ts">
+```ts
+const descriptions = new Map<string, Map<string, string>>([
+    ["es", new Map([["Kick a player", "Expulsa a un jugador"]])],
+]);
+
+CenturionUI.configure({
+    translate_description: (description, locale) => {
+        // `es-mx` and `es-es` both use `es`
+        const [language] = locale.split("-");
+        return descriptions.get(language)?.get(description);
+    },
+});
+```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+Return `nil` for a description you don't have a translation for, and Roblox can still translate it if `auto_localize` is on. Ones you do translate aren't added to your localization table.
+
+The function runs again when the terminal's language changes. It's called while the terminal is drawn, so it can't yield: load anything it needs, such as a `Translator`, beforehand. Descriptions of suggestions use a [`description_key`](#your-argument-types) instead.
 
 ## Custom Log Timestamps
 

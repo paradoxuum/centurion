@@ -98,25 +98,48 @@ local function highlighted_name(suggestion: types.AnalysisSuggestion): string
 	return table.concat(out)
 end
 
--- whether roblox should translate a command's descriptions, which are written by
--- the developer. it translates them to the player's language, so they're left as
--- they are when another one was chosen with the `locale` option
-local function localize_command(name: string?): boolean
+-- whether a command's descriptions are written by the developer, rather than
+-- coming with the interface, which translates its own
+local function is_custom_command(name: string?): boolean
+	local cmd = name and centurion.registry.commands[name]
+	return cmd ~= nil and not state.built_in[cmd]
+end
+
+-- the developer's own translation of a description of a command or one of its
+-- arguments, if they have one
+local function custom_description(name: string?, description: string?): string?
+	local translate = state.translate_description()
+	if translate == nil or description == nil or not is_custom_command(name) then
+		return nil
+	end
+	return translate(description, locale.normalized())
+end
+
+local function command_description(name: string?, description: string?): string
+	return custom_description(name, description) or description or ""
+end
+
+-- whether roblox should translate a description of a command or one of its
+-- arguments, which it doesn't need to if the developer already has. it translates
+-- to the player's language, so descriptions are left as they are when another one
+-- was chosen with the `locale` option
+local function localize_command(name: string?, description: string?): boolean
 	if not state.auto_localize() or locale.override() ~= nil then
 		return false
 	end
-
-	local cmd = name and centurion.registry.commands[name]
-	return cmd ~= nil and not state.built_in[cmd]
+	return is_custom_command(name) and custom_description(name, description) == nil
 end
 
 -- an argument's suggestions can be described by anything, such as a player's
 -- display name, so only commands are left for roblox to translate
 local function localize_suggestion(suggestion: types.AnalysisSuggestion): boolean
-	return suggestion.kind == "command" and localize_command(suggestion.name)
+	return suggestion.kind == "command" and localize_command(suggestion.name, suggestion.description)
 end
 
 local function suggestion_description(suggestion: types.AnalysisSuggestion): string
+	if suggestion.kind == "command" then
+		return command_description(suggestion.name, suggestion.description)
+	end
 	return locale.tr_message(suggestion.description or "", suggestion.description_key)
 end
 
@@ -822,11 +845,13 @@ local function suggestions(props: Suggestions)
 								end,
 								text = function()
 									local current = usage()
-									return current and current.description or ""
+									return if current
+										then command_description(current.command, current.description)
+										else ""
 								end,
 								localize = function()
 									local current = usage()
-									return current ~= nil and localize_command(current.command)
+									return current ~= nil and localize_command(current.command, current.description)
 								end,
 								wrapped = true,
 								text_size = px(state.subtext_size),
@@ -879,11 +904,18 @@ local function suggestions(props: Suggestions)
 							auto = "XY",
 							order = 3,
 							text = function()
-								return arg() and arg().description or ""
+								local current = usage()
+								local current_arg = arg()
+								return if current and current_arg
+									then command_description(current.command, current_arg.description)
+									else ""
 							end,
 							localize = function()
 								local current = usage()
-								return current ~= nil and localize_command(current.command)
+								local current_arg = arg()
+								return current ~= nil
+									and current_arg ~= nil
+									and localize_command(current.command, current_arg.description)
 							end,
 							text_size = px(state.subtext_size),
 							text_style = "subtext",

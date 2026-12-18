@@ -48,6 +48,8 @@ return {
 
 	-- whether roblox can translate commands' descriptions
 	auto_localize = source(true),
+	-- used instead of roblox's translation of a description when it returns one
+	translate_description = source(nil :: types.TranslateDescription?),
 	-- commands that come with the interface, whose descriptions it translates itself
 	built_in = {} :: { [centurion.Command<...any>]: true },
 }

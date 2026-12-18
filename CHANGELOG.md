@@ -65,7 +65,7 @@ See the [migration guide](https://centurion.paradoxum.dev/docs/guides/migration)
 - `open`, `close`, `toggle`, `is_open` and `clear` functions.
 - An optional `Clear` button in the header, enabled with `configure({ clear_button = true })`.
 - The interface is shown in the player's language, with Chinese (Simplified and Traditional), English, French, German, Indonesian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Thai and Turkish built in. Add or change translations with `configure({ translations = ... })`, or set the language with `locale`. Errors and player suggestions from `centurion` are translated too, and timestamps follow the player's locale.
-- Descriptions of commands and arguments can be translated by Roblox's automatic text capture and translation. Turn this off with `configure({ auto_localize = false })`.
+- Descriptions of commands and arguments can be translated by Roblox's automatic text capture and translation. Turn this off with `configure({ auto_localize = false })`, or translate them yourself with `translate_description`.
 - Suggestions scroll, with `visible_suggestions` rows shown at once (5 by default) out of up to `max_suggestions` (50 by default). Matches past the limit are counted as "+N more".
 
 ## v1.0.4 centurion-ui (2024-11-11)

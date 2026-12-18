@@ -24,26 +24,27 @@ Calling `mount` again after the UI has been mounted does nothing.
 
 ```lua
 centurion_ui.configure(options: {
-    hide_on_lost_focus:  boolean?,
-    activation_keys:     { Enum.KeyCode }?,
-    theme:               Theme?,
-    font:                Font?,
-    transparency:        number?,
-    text_size:           number?,
-    subtext_size:        number?,
-    visible_suggestions: number?,
-    max_suggestions:     number?,
-    header_title:        string?,
-    header_icon:         string?,
-    clear_button:        boolean?,
-    anchor:              Vector2?,
-    position:            UDim2?,
-    width:               UDim?,
-    display_order:       number?,
-    format_date:         ((log: Log) -> string)?,
-    locale:              string?,
-    translations:        Translations?,
-    auto_localize:       boolean?,
+    hide_on_lost_focus:    boolean?,
+    activation_keys:       { Enum.KeyCode }?,
+    theme:                 Theme?,
+    font:                  Font?,
+    transparency:          number?,
+    text_size:             number?,
+    subtext_size:          number?,
+    visible_suggestions:   number?,
+    max_suggestions:       number?,
+    header_title:          string?,
+    header_icon:           string?,
+    clear_button:          boolean?,
+    anchor:                Vector2?,
+    position:              UDim2?,
+    width:                 UDim?,
+    display_order:         number?,
+    format_date:           ((log: Log) -> string)?,
+    locale:                string?,
+    translations:          Translations?,
+    auto_localize:         boolean?,
+    translate_description: ((description: string, locale: string) -> string?)?,
 })
 ```
 
@@ -71,6 +72,7 @@ Updates UI configuration. All fields are optional, omitted fields keep their cur
 | `locale` | *(detected)* | Locale used for the terminal's text and timestamps, instead of the player's own, e.g. `"es-es"`. |
 | `translations` | `{}` | Strings by locale, which add to and override the built-in ones. See [`Translations`](#translations). |
 | `auto_localize` | `true` | Whether Roblox can capture and translate the descriptions of your commands and their arguments. Has no effect when `locale` is set. See [Your Descriptions](/docs/guides/ui#your-descriptions). |
+| `translate_description` | `nil` | Translates the description of a command or argument. Receives the description and the terminal's locale in lowercase, e.g. `pt-br`. Return `nil` to leave the description to `auto_localize`. Must not yield. See [Translating Them Yourself](/docs/guides/ui#translating-them-yourself). |
 
 ---
 
@@ -186,26 +188,27 @@ The full options type used internally by the UI state.
 
 ```lua
 type Options = {
-    hide_on_lost_focus:  boolean,
-    activation_keys:     { Enum.KeyCode },
-    theme:               Theme,
-    font:                Font,
-    transparency:        number,
-    format_date:         (log: Log) -> string,
-    visible_suggestions: number,
-    max_suggestions:     number,
-    header_title:        string,
-    header_icon:         string,
-    clear_button:        boolean,
-    text_size:           number,
-    subtext_size:        number,
-    anchor:              Vector2,
-    width:               UDim,
-    position:            UDim2,
-    display_order:       number,
-    locale:              string?,
-    translations:        Translations,
-    auto_localize:       boolean,
+    hide_on_lost_focus:    boolean,
+    activation_keys:       { Enum.KeyCode },
+    theme:                 Theme,
+    font:                  Font,
+    transparency:          number,
+    format_date:           (log: Log) -> string,
+    visible_suggestions:   number,
+    max_suggestions:       number,
+    header_title:          string,
+    header_icon:           string,
+    clear_button:          boolean,
+    text_size:             number,
+    subtext_size:          number,
+    anchor:                Vector2,
+    width:                 UDim,
+    position:              UDim2,
+    display_order:         number,
+    locale:                string?,
+    translations:          Translations,
+    auto_localize:         boolean,
+    translate_description: ((description: string, locale: string) -> string?)?,
 }
 ```
 

@@ -5,6 +5,9 @@ export type Suggestion = {
 	description: string?,
 }
 
+-- translates a command's or argument's description, or returns nil to leave it
+export type TranslateDescription = (description: string, locale: string) -> string?
+
 export type Options = {
 	hide_on_lost_focus: boolean,
 	activation_keys: { Enum.KeyCode },
@@ -30,6 +33,7 @@ export type Options = {
 	locale: string?,
 	translations: Translations,
 	auto_localize: boolean,
+	translate_description: TranslateDescription?,
 }
 
 export type OptionsPartial = {
@@ -57,6 +61,7 @@ export type OptionsPartial = {
 	locale: string?,
 	translations: Translations?,
 	auto_localize: boolean?,
+	translate_description: TranslateDescription?,
 }
 
 export type Theme = {

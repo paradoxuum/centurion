@@ -67,6 +67,7 @@ local function configure(options: types.OptionsPartial)
 	set_opt(state.clear_button, options.clear_button)
 
 	set_opt(state.auto_localize, options.auto_localize)
+	set_opt(state.translate_description, options.translate_description)
 	set_opt(locale.override, options.locale)
 	if options.translations then
 		locale.set_translations(options.translations)

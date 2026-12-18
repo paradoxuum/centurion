@@ -34,12 +34,17 @@ local function current(): string
 	return override() or detected()
 end
 
+-- the locale as it's given to developers, e.g. `pt-br`
+local function normalized(): string
+	return translate.normalize(current())
+end
+
 local function set_translations(translations: types.Translations)
-	local normalized: types.Translations = {}
+	local by_locale: types.Translations = {}
 	for locale, strings in translations do
-		normalized[translate.normalize(locale)] = strings
+		by_locale[translate.normalize(locale)] = strings
 	end
-	custom(normalized)
+	custom(by_locale)
 end
 
 -- makes the calling scope rerun when any translated text could change
@@ -60,7 +65,7 @@ local function tr_message(text: string, key: string?, params: centurion.ErrorPar
 end
 
 local function format_time(timestamp: number): string
-	local locale = translate.normalize(current())
+	local locale = normalized()
 	local language = locale:match("^%a+")
 	local format = if language and UNFORMATTED_24_HOUR[language] then "HH:mm" else "LT"
 	return DateTime.fromUnixTimestamp(timestamp):FormatLocalTime(format, FORMAT_REGIONS[locale] or locale)
@@ -68,6 +73,7 @@ end
 
 return {
 	override = override,
+	normalized = normalized,
 	detect = function()
 		detect(detected)
 	end,

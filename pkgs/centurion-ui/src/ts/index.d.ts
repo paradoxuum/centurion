@@ -26,6 +26,11 @@ export interface Options {
 	translations: Translations;
 	/** Whether Roblox can capture and translate the descriptions of your commands and their arguments. */
 	auto_localize: boolean;
+	/**
+	 * Translates the description of a command or argument. Return `undefined` to leave it to `auto_localize`.
+	 * `locale` is lowercase, e.g. `pt-br`. This can't yield.
+	 */
+	translate_description?: (description: string, locale: string) => string | undefined;
 }
 
 export interface Strings {
