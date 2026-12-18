@@ -224,6 +224,23 @@ TEST("sync client", function()
 	client.sync({ type = "patch", data = { sync_c_three = command_state("Three again") } })
 	CHECK(registry.sync_c_three.description == "Three again")
 
+	CASE("a name can change case in one patch")
+	-- the map has no order, so several are needed to catch one applied too early
+	local before, after = {}, {}
+	for i = 1, 20 do
+		before[`sync_c_case{i}`] = command_state("Before")
+		after[`sync_c_case{i}`] = { kind = "none" }
+		after[`Sync_C_Case{i}`] = command_state("After")
+	end
+	client.sync({ type = "patch", data = before }, { type = "patch", data = after })
+	local renamed = 0
+	for i = 1, 20 do
+		if registry[`Sync_C_Case{i}`] and not registry[`sync_c_case{i}`] then
+			renamed += 1
+		end
+	end
+	CHECK(renamed == 20)
+
 	CASE("a new initial state removes commands it doesn't include")
 	client.sync({ type = "init", data = { sync_c_three = command_state("Three") } })
 	CHECK(registry.sync_c_one == nil)

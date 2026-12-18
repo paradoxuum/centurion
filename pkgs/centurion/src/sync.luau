@@ -117,11 +117,17 @@ local function client(): SyncClient
 	end
 
 	local function apply(data: NetworkedMap)
+		-- removed first, since a new name can conflict with a removed one that
+		-- only differs in case, and the map has no order
+		for key, value in data do
+			if value.kind == "none" then
+				remove(key)
+			end
+		end
+
 		for key, value in data do
 			if value.kind == "command" then
 				add(key, value.data)
-			else
-				remove(key)
 			end
 		end
 	end
