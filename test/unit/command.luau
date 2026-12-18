@@ -1,6 +1,7 @@
 local fakes = require("./fakes")
 
 local centurion = require("../../pkgs/centurion/src")
+local command = require("../../pkgs/centurion/src/command")
 local permission = require("../../pkgs/centurion/src/permission")
 local testkit = require("./testkit").test()
 
@@ -797,9 +798,41 @@ TEST("permissions are rechecked before the callback", function()
 	centurion.unregister_command("recheck_replace")
 end)
 
+TEST("unusable commands", function()
+	local function registers(name: any, callback: any): boolean
+		local ok = pcall(centurion.register_command, name, { callback = callback } :: any)
+		if ok then
+			centurion.unregister_command(if type(name) == "table" then name[1] else name)
+		end
+		return ok
+	end
+
+	local function noop() end
+
+	CASE("a command without a callback errors")
+	CHECK(not registers("no_callback", nil))
+	CHECK(not registers("no_callback", "text"))
+	CHECK(centurion.registry.commands.no_callback == nil)
+
+	CASE("names that can't be typed error")
+	for _, name in { "", " ", "a  b", " a", "a ", "'a", 'a "b', "a\\b", "a\tb", "a\n" } do
+		CHECK(not registers(name, noop))
+	end
+	CHECK(not registers({}, noop))
+
+	CASE("one bad alias stops every name from registering")
+	CHECK(not registers({ "good_alias", "bad  alias" }, noop))
+	CHECK(centurion.registry.commands.good_alias == nil)
+
+	CASE("other names are accepted")
+	for _, name in { "a", "a b c", "Give-Item", "don't", "it's here", "été", "?" } do
+		CHECK(registers(name, noop))
+	end
+end)
+
 TEST("network handler", function()
 	-- a command synced from the server has no callback on the client
-	centurion.register_command("remote", {})
+	command.register_synced("remote", {} :: any)
 	local received: { string }? = nil
 	centurion.set_network_handler(function(_, args, input)
 		received = args

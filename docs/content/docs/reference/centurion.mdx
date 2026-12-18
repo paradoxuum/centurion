@@ -313,10 +313,11 @@ centurion.register_command(name: string | { string }, command: Command<T...>)
 Adds a command to the registry. Pass an array of names to register aliases for the same command. Names ignore case when typed, so a
 name can't differ from another registered name only in case.
 
-The command is validated before it's added. `register_command` errors if any name is already registered, an argument's type isn't
-registered, a required argument follows an optional one, a [`rest`](#rest) argument isn't last, or a [`num_args`](#num_args) count isn't a
-whole number of at least 1. It also errors if a named guard or a role isn't registered, or if a command with `roles` or `permissions` is
-registered on the client. It warns if the callback's parameter count (after `ctx`) doesn't match the number of declared arguments.
+The command is validated before it's added. `register_command` errors if it has no callback, any name is already registered or
+[can't be typed](/docs/guides/commands#validation), an argument's type isn't registered, a required argument follows an optional one, a
+[`rest`](#rest) argument isn't last, or a [`num_args`](#num_args) count isn't a whole number of at least 1. It also errors if a
+named guard or a role isn't registered, or if a command with `roles` or `permissions` is registered on the client. It warns if the
+callback's parameter count (after `ctx`) doesn't match the number of declared arguments.
 
 ---
 

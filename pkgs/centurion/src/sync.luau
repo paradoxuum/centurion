@@ -90,7 +90,7 @@ local function client(): SyncClient
 		-- exists on the server) shouldn't stop the rest of the payload
 		local cmd = to_command(data)
 		local ok, err = pcall(function()
-			command.register(key, cmd)
+			command.register_synced(key, cmd)
 		end)
 		if not ok then
 			log.warn(`Failed to sync command '{key}': {err}`, { command = key })

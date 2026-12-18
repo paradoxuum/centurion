@@ -132,7 +132,9 @@ register_command(["teleport", "tp"], {
 
 Commands are checked when they're registered rather than when a player first runs them. `register_command` and `:callback()` error if:
 
+- it has no callback
 - a name is already registered, or differs from a registered name only in case
+- a name can't be typed: it's empty, has a backslash or extra spaces, or has a word that starts with a quote
 - an argument uses a type that hasn't been registered
 - a required argument comes after an optional one
 - a `rest` argument isn't the last argument

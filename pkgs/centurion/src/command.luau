@@ -4,6 +4,7 @@ local guard = require("./guard")
 local log = require("./log")
 local messages = require("./messages")
 local permission = require("./permission")
+local resolve = require("./resolve")
 local services = require("./services")
 local types = require("./types")
 
@@ -256,6 +257,17 @@ local function check_arity(name: string, callback: (...any) -> any, declared: nu
 	end
 end
 
+-- a name has to be what typing it resolves to, or the command could only be run
+-- from code
+local function validate_name(name: string)
+	local resolved = resolve({ [name] = true } :: any, name)
+	if resolved.name ~= name or resolved.name_end ~= #resolved.tokens or name:find("[^%S ]") then
+		error(
+			`Command name '{name}' can't be typed. Names need at least one word, with single spaces between words, no backslashes, and no word starting with a quote.`
+		)
+	end
+end
+
 local function validate_command(name: string, command: types.Command<unknown>)
 	local args: { types.Argument } = command.arguments and { command.arguments() } :: { types.Argument } or {}
 
@@ -311,9 +323,15 @@ local function validate_command(name: string, command: types.Command<unknown>)
 	end
 end
 
-local function register<T...>(name: string | { string }, command: types.Command<T...>)
+-- also takes commands without a callback, which is how ones synced from the
+-- server are registered on the client
+local function register_synced<T...>(name: string | { string }, command: types.Command<T...>)
 	local names: { string } = typeof(name) == "string" and { name } or (name :: { string })
 
+	assert(#names > 0, "A command needs at least one name.")
+	for _, v in names do
+		validate_name(v)
+	end
 	validate_command(names[1], command :: types.Command<unknown>)
 
 	-- names are matched ignoring case, so two that differ only in case would be
@@ -341,6 +359,14 @@ local function register<T...>(name: string | { string }, command: types.Command<
 			callback(v, command :: types.Command<unknown>)
 		end
 	end
+end
+
+local function register<T...>(name: string | { string }, command: types.Command<T...>)
+	if type(command.callback) ~= "function" then
+		local first = if type(name) == "table" then name[1] else name
+		error(`Command '{first}' needs a callback function.`)
+	end
+	register_synced(name, command)
 end
 
 local function command<T...>(name: string | { string }, definition: types.CommandDefinition<T...>): types.CommandBuilder<T...>
@@ -427,6 +453,7 @@ return {
 	set_network_handler = set_network_handler,
 	execute = execute,
 	register = register,
+	register_synced = register_synced,
 	command = command,
 	unregister = unregister,
 	on_register = on_register,
