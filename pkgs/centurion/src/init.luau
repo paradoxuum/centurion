@@ -19,6 +19,8 @@ local vector = require("@self/argument/vector")
 
 export type Argument<O = any> = types.Argument<O>
 export type ArgumentType<T = unknown> = types.ArgumentType<T>
+export type SingleArgumentType<T = unknown> = types.SingleArgumentType<T>
+export type ListArgumentType<T = unknown> = types.ListArgumentType<T>
 export type ArgumentFn<T, O = any> = types.ArgumentFn<T, O>
 export type Suggestion = types.Suggestion
 export type SuggestionData = types.SuggestionData
@@ -34,6 +36,13 @@ export type ErrorParams = types.ErrorParams
 export type Result<T = unknown> = types.Result<T>
 export type ExecutionContext = types.ExecutionContext
 export type ExecutionResult = types.ExecutionResult
+export type SyncedCommand = sync.SyncedCommand
+export type NetworkedState = sync.NetworkedState
+export type NetworkedMap = sync.NetworkedMap
+export type SyncPayload = sync.SyncPayload
+export type SyncCallback = sync.SyncCallback
+export type SyncServer = sync.SyncServer
+export type SyncClient = sync.SyncClient
 export type Response = types.Response
 export type FailReason = types.FailReason
 export type Guard = types.Guard
@@ -110,7 +119,13 @@ return {
 		global_guards = guard.global_guards,
 		roles = permission.roles,
 	},
-	sync = sync,
+	-- not the whole module, which has helpers that `execute` already covers
+	sync = {
+		setup = sync.setup,
+		server = sync.server,
+		client = sync.client,
+		execute = sync.execute,
+	},
 	args = {
 		string = primitives.string,
 		boolean = primitives.boolean,

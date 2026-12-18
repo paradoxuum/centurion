@@ -8,14 +8,18 @@ local resolve = require("./resolve")
 local services = require("./services")
 local types = require("./types")
 
-type CommandState = {
-	kind: "command",
-	data: types.Command<unknown>,
+-- a command as sent to the client. the callback, guards and permissions stay on
+-- the server, and `arguments` is a plain array since functions can't be sent
+export type SyncedCommand = {
+	description: string?,
+	arguments: { types.Argument }?,
 }
 
-type NetworkedState = CommandState | { kind: "none" }
+-- the state of a command for a player. `none` means it was removed, or that they
+-- can no longer see it
+export type NetworkedState = { kind: "command", data: SyncedCommand } | { kind: "none" }
 
-type NetworkedMap = { [string]: NetworkedState }
+export type NetworkedMap = { [string]: NetworkedState }
 
 export type SyncPayload =
 	{
@@ -29,22 +33,35 @@ export type SyncPayload =
 
 export type SyncCallback = (player: Player, payload: SyncPayload) -> ()
 
-local function client()
+export type SyncServer = {
+	-- sends a player every command they can see. call it after `connect`
+	hydrate: (player: Player) -> (),
+	-- calls `callback` with each payload to send. returns a function that disconnects it
+	connect: (callback: SyncCallback) -> () -> (),
+}
+
+export type SyncClient = {
+	-- applies payloads from the server, in the order they arrived
+	sync: (...SyncPayload) -> (),
+}
+
+local function client(): SyncClient
 	local hydrated = false
 	local synced: types.CommandMap = {}
 
-	local function process_cmd(cmd): any
-		local args: { any }? = cmd.arguments
-		if not args then
-			return cmd
-		end
-
-		local processed = table.clone(cmd)
-		processed.arguments = function()
-			return table.unpack(args)
-		end :: any
-
-		return processed
+	-- a synced command has no callback, so it runs on the server through the
+	-- network handler. registering accepts that, but `Command` needs one
+	local function to_command(cmd: SyncedCommand): types.Command<unknown>
+		local args = cmd.arguments
+		local registered = {
+			description = cmd.description,
+			arguments = if args
+				then function()
+					return table.unpack(args)
+				end
+				else nil,
+		}
+		return registered :: any
 	end
 
 	local function remove(key: string)
@@ -59,7 +76,7 @@ local function client()
 		end
 	end
 
-	local function add(key: string, data: types.Command<unknown>)
+	local function add(key: string, data: SyncedCommand)
 		remove(key)
 
 		if command.commands[key] ~= nil then
@@ -71,7 +88,7 @@ local function client()
 
 		-- one command failing to register (e.g. an argument type that only
 		-- exists on the server) shouldn't stop the rest of the payload
-		local cmd = process_cmd(data)
+		local cmd = to_command(data)
 		local ok, err = pcall(function()
 			command.register(key, cmd)
 		end)
@@ -133,8 +150,8 @@ local function serialize(cmd: types.Command<unknown>): NetworkedState
 		kind = "command",
 		data = {
 			description = cmd.description,
-			arguments = if cmd.arguments then { cmd.arguments() } else nil,
-		} :: any,
+			arguments = if cmd.arguments then { cmd.arguments() } :: { types.Argument } else nil,
+		},
 	}
 end
 
@@ -146,7 +163,7 @@ type PlayerState = {
 	disconnect: () -> (),
 }
 
-local function server()
+local function server(): SyncServer
 	local players: { [Player]: PlayerState } = {}
 	local send: SyncCallback?
 

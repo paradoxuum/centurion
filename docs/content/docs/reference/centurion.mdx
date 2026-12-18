@@ -975,7 +975,7 @@ centurion.sync.server() -> {
 }
 ```
 
-Creates a server-side syncer. `connect` begins listening for registry and permission changes and fires `callback` whenever a patch should be sent to a player. It returns a disconnect function.
+Creates a server-side syncer, typed `SyncServer`. `connect` begins listening for registry and permission changes and fires `callback` whenever a patch should be sent to a player. It returns a disconnect function.
 `hydrate` sends the full initial state to a player immediately, and must be called after `connect`. A player receives no patches until they've been hydrated.
 
 Only a command's `description` and `arguments` are sent. The callback, guards and permissions stay on the server.
@@ -986,7 +986,22 @@ type SyncCallback = (player: Player, payload: SyncPayload) -> ()
 type SyncPayload =
     { type: "init",  data: NetworkedMap }
   | { type: "patch", data: NetworkedMap }
+
+-- command names to their state. `none` means the command was removed, or the
+-- player can no longer see it
+type NetworkedMap = { [string]: NetworkedState }
+
+type NetworkedState =
+    { kind: "command", data: SyncedCommand }
+  | { kind: "none" }
+
+type SyncedCommand = {
+    description: string?,
+    arguments:   { Argument }?, -- a plain array, since functions can't be sent
+}
 ```
+
+In Luau, these are exported as `centurion.SyncPayload`, `centurion.SyncCallback` and so on, for typing your own remotes.
 
 ---
 
@@ -1015,6 +1030,6 @@ centurion.sync.client() -> {
 }
 ```
 
-Creates a client-side syncer. Call `sync(payload)` with each payload received from the server to apply state changes locally.
+Creates a client-side syncer, typed `SyncClient`. Call `sync(payload)` with each payload received from the server to apply state changes locally.
 An `"init"` payload replaces every command previously synced from the server; a `"patch"` payload adds, replaces or removes individual commands.
 Commands registered on the client are never replaced or removed by a sync. If a synced command has the same name as one, the client's command is kept and a warning is logged.
