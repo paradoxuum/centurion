@@ -496,6 +496,43 @@ local function execute(player: Player, cmd: unknown, args: unknown, input: unkno
 	return to_result(ctx)
 end
 
+-- zap writes the length of a string as a u16. a longer one would wrap around, and
+-- the client would read the rest of it as other events
+local MAX_MESSAGE_LENGTH = 65535
+
+-- cuts a response's message to what the built-in networking can send
+local function fit_message(res: types.ExecutionResult): types.ExecutionResult
+	local response = res.response
+	if response == nil or #response.message <= MAX_MESSAGE_LENGTH then
+		return res
+	end
+
+	-- a utf-8 character has up to 3 bytes after its first, and mustn't be split
+	local message = response.message
+	local last = MAX_MESSAGE_LENGTH
+	for _ = 1, 3 do
+		if bit32.band(string.byte(message, last + 1), 0xC0) ~= 0x80 then
+			break
+		end
+		last -= 1
+	end
+
+	log.warn(
+		`The response of command '{res.command}' was cut from {#message} to {last} bytes, the most that can be sent.`,
+		{
+			executor = res.executor,
+			command = res.command,
+			input = res.input,
+		}
+	)
+
+	local fitted = table.clone(response)
+	fitted.message = message:sub(1, last)
+	local copy = table.clone(res)
+	copy.response = fitted
+	return copy
+end
+
 local function network_server()
 	local syncer = server()
 
@@ -519,7 +556,7 @@ local function network_server()
 	end)
 
 	server_remotes.Execute.SetCallback(function(player, cmd, args, input)
-		return execute(player, cmd, args, input) :: any
+		return fit_message(execute(player, cmd, args, input)) :: any
 	end)
 end
 
@@ -552,4 +589,5 @@ return {
 	setup = setup_networking,
 	execute = execute,
 	input_matches = input_matches,
+	fit_message = fit_message,
 }

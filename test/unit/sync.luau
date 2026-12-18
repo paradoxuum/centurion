@@ -380,6 +380,30 @@ TEST("execute from a client", function()
 	CHECK(key(run("sxerr")) == "execute_failed")
 	CHECK(#logged == 1)
 
+	CASE("a message too long to send is cut")
+	table.clear(logged)
+	local function result(message: string): centurion.ExecutionResult
+		local response = { success = true, message = message, timestamp = 0 }
+		return { executor = dana, command = "sx", input = "sx", arguments = {}, response = response }
+	end
+	local longest = result(string.rep("a", 65535))
+	CHECK(sync.fit_message(longest) == longest and #logged == 0)
+	local long = result(string.rep("a", 70000))
+	local cut = sync.fit_message(long) :: any
+	CHECK(#cut.response.message == 65535 and cut.command == "sx" and #logged == 1)
+	CHECK(#(long :: any).response.message == 70000)
+
+	CASE("cutting a message doesn't split a character")
+	for prefix = 0, 3 do
+		local emoji = result(string.rep("a", prefix) .. string.rep("😀", 20000))
+		local message = (sync.fit_message(emoji) :: any).response.message
+		CHECK(#message > 65531 and #message <= 65535 and utf8.len(message) ~= nil)
+	end
+
+	CASE("a result without a response is left alone")
+	local silent = { executor = dana, command = "sx", input = "sx", arguments = {} } :: centurion.ExecutionResult
+	CHECK(sync.fit_message(silent) == silent)
+
 	limit.reset(dana)
 	centurion.unregister_command("sx")
 	centurion.unregister_command("sxerr")

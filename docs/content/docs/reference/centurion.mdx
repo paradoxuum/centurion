@@ -453,7 +453,7 @@ the log, so set it on both the server and the client if you want both.
 | Level | Logged when |
 | --- | --- |
 | `error` | A guard, a type's `transform`, a command callback, or an `on_command_execute` or `on_command_fail` listener throws. `info.traceback` holds the stack trace from where the error was thrown. |
-| `warn` | Something is misconfigured but Centurion can carry on: a guard returns a non-boolean, a named guard was unregistered after a command used it, a callback's arity doesn't match its arguments, or a synced command couldn't be registered on the client. Also logged when a client sends raw input that doesn't match the command it's running, which is then discarded. |
+| `warn` | Something is misconfigured but Centurion can carry on: a guard returns a non-boolean, a named guard was unregistered after a command used it, a callback's arity doesn't match its arguments, or a synced command couldn't be registered on the client. Also logged when a client sends raw input that doesn't match the command it's running, which is then discarded, and when a response is [too long to send](/docs/guides/commands#execution-context). |
 
 Invalid input from players, such as an argument that fails to transform, isn't logged. It's returned to the player as an error response instead.
 

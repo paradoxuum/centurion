@@ -162,6 +162,8 @@ Every callback receives an `ExecutionContext` as its first argument. In Luau, th
 Only the last response is kept, so calling either one again replaces it. The terminal UI shows `Command executed` for a command that doesn't
 respond, and nothing at all for one that replies with an empty string.
 
+With the built-in networking, a message sent to a client can be up to 65,535 bytes. A longer one is cut to fit, and a warning is logged.
+
 ## Groups
 
 Commands can be namespaced into groups by including spaces in the command name. This creates a hierarchy in the terminal UI.
