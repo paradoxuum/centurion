@@ -42,8 +42,8 @@
 ```toml
 # wally.toml
 [dependencies]
-centurion = "paradoxuum/centurion@2.0.0"
-centurion-ui = "paradoxuum/centurion-ui@2.0.0"
+centurion = "paradoxuum/centurion@2.0.0-rc.10"
+centurion-ui = "paradoxuum/centurion-ui@2.0.0-rc.18"
 ```
 
 ```bash

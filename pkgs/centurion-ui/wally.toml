@@ -2,11 +2,11 @@
 name = "paradoxuum/centurion-ui"
 description = "Terminal UI for the Centurion command framework"
 license = "MIT"
-version = "2.0.0"
+version = "2.0.0-rc.18"
 registry = "https://github.com/UpliftGames/wally-index"
 realm = "shared"
 exclude = ["TODO.md", "package.json", "centurion.luau", "node_modules", "vide", "src/stories"]
 
 [dependencies]
 vide = "centau/vide@0.4.1"
-centurion = "paradoxuum/centurion@2.0.0"
+centurion = "paradoxuum/centurion@2.0.0-rc.10"

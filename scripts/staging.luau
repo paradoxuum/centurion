@@ -1,10 +1,11 @@
 --[[
-	Shared by the publish scripts: parses their arguments and publishes from a
-	temporary copy of the packages.
+	Shared by the publish scripts: parses their arguments, checks the manifests
+	agree on versions and publishes from a temporary copy of the packages.
 ]]
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local serde = require("@lune/serde")
 
 export type PublishOptions = {
 	name: string,
@@ -42,6 +43,44 @@ local function parse_args(args: { string }): ({ string }, boolean)
 	return packages, dry_run
 end
 
+local function read_manifest(root: string, pkg: string, file: string): any
+	local format: "json" | "toml" = if string.match(file, "%.json$") then "json" else "toml"
+	return serde.decode(format, fs.readFile(`{root}/pkgs/{pkg}/{file}`))
+end
+
+-- A published version can't be replaced, so this catches a bump that missed a
+-- manifest. package.json is the reference, as releases bump it first.
+local function check_versions(root: string, packages: { string })
+	local problems = {}
+
+	local function expect(label: string, actual: unknown, expected: string)
+		if actual ~= expected then
+			table.insert(problems, `  {label} is {actual}, expected {expected}`)
+		end
+	end
+
+	for _, pkg in packages do
+		local version = read_manifest(root, pkg, "package.json").version
+		local wally = read_manifest(root, pkg, "wally.toml")
+		expect(`pkgs/{pkg}/wally.toml version`, wally.package.version, version)
+		expect(`pkgs/{pkg}/pesde.toml version`, read_manifest(root, pkg, "pesde.toml").version, version)
+
+		-- pesde and npm fill this in from the workspace.
+		if pkg == "centurion-ui" then
+			local centurion = read_manifest(root, "centurion", "package.json").version
+			expect(
+				`pkgs/{pkg}/wally.toml centurion dependency`,
+				wally.dependencies.centurion,
+				`paradoxuum/centurion@{centurion}`
+			)
+		end
+	end
+
+	if #problems > 0 then
+		error(`Versions don't match package.json:\n{table.concat(problems, "\n")}`, 0)
+	end
+end
+
 local function run(program: string, args: { string }, cwd: string)
 	local result = process.exec(program, args, { cwd = cwd, stdio = "inherit" })
 	if not result.ok then
@@ -77,6 +116,12 @@ local function publish_staged(options: PublishOptions)
 	local parsed, packages, dry_run = pcall(parse_args, process.args)
 	if not parsed then
 		print(packages)
+		process.exit(1)
+	end
+
+	local matching, mismatch = pcall(check_versions, root, packages)
+	if not matching then
+		print(mismatch)
 		process.exit(1)
 	end
 

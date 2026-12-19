@@ -2,7 +2,7 @@
 # with shims that point src's sibling requires (../centurion, ../vide) at
 # pesde's roblox_packages folder.
 name = "paradoxuum/centurion_ui"
-version = "2.0.0"
+version = "2.0.0-rc.18"
 description = "Terminal UI for the Centurion command framework"
 authors = ["paradoxuum"]
 repository = "https://github.com/paradoxuum/centurion"
