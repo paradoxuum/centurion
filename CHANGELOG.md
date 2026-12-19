@@ -1,8 +1,8 @@
 # Centurion Changelog
 
-## v2.0.0 centurion, centurion-ui (2026-10-14)
+## v2.0.0 centurion, centurion-ui (unreleased)
 
-A full rewrite in Luau with a reworked API. Both packages are now available on Wally as well as npm.
+A full rewrite in Luau with a reworked API. Both packages are now available on Wally and pesde as well as npm.
 See the [migration guide](https://centurion.paradoxum.dev/docs/guides/migration) for upgrading from 1.x.
 
 ### centurion
@@ -24,6 +24,7 @@ See the [migration guide](https://centurion.paradoxum.dev/docs/guides/migration)
 **New**
 
 - Built-in roles and permissions with inheritance (`create_role`, `update_role`, `delete_role`, `set_roles`, `add_roles`, `remove_roles`, `can_execute`, `has_permission`). A role that inherits from another gets its permissions and satisfies commands that require it. Default roles apply to every player on top of their assigned roles.
+- `set_permission_options` sets the default roles, whether commands a player can't run are hidden, and whether commands without `roles` or `permissions` are denied (`deny_unrestricted`).
 - Players are only synced the commands they're allowed to run, and stay up to date as commands or roles change.
 - `args.vector2`, `args.vector3` and `args.rgb_color` argument types, plus `create_enum` and `register_list_type` for custom types.
 - `args.fuzzy_player` and `args.fuzzy_players` match display names and the start of a name as well as usernames, and reject input that matches more than one player. `args.player` and `args.players` still only match exact usernames, but now name the username to type when a display name or prefix would have matched.
@@ -31,15 +32,18 @@ See the [migration guide](https://centurion.paradoxum.dev/docs/guides/migration)
 - Argument types can have a `check` function, used instead of `transform` while typing so that types which are slow or yield stay responsive. `check_args` runs it.
 - Argument types can take options, passed as the fourth parameter of the declarator. `transform` and `suggestions` receive the argument to read them from. The player types use this to turn off `@random`, `@all` and `@others`, e.g. `args.players("targets", nil, nil, { random = false, all = false })`.
 - Suggestions can be tables with a `description` shown next to them and `aliases` they can also be found by. Player suggestions show display names, and typing a display name finds them.
+- A type's `suggestions` function receives the command being typed and the arguments before the current one, so suggestions can depend on them.
 - Command names ignore case, both when typed and when passed to `execute_command`.
 - Unknown commands respond with `Unknown command`, as do commands the player can't run when `hide` is set (the default).
 - Command definitions are validated at registration, so missing callbacks, names that can't be typed, unknown argument types, optional arguments before required ones, misplaced `rest` arguments, unknown guards, unknown roles and role restrictions on client-registered commands are load-time errors. Registering a role twice is also an error.
 - `on_command_register`, `on_command_unregister`, `on_command_execute`, `on_command_fail` and `on_roles_changed` events. `on_command_fail` reports commands stopped by a missing command, a permission check, a guard, an invalid argument or a callback error, with the reason.
 - `sync` exposes the lower-level syncing API (`sync.server` and `sync.client`) for custom networking setups. `sync.execute` runs a command a client sent over your own remotes, with the same checks as the built-in networking, and returns a result that can be sent back.
 - Execute requests from clients are rate limited and size capped, configurable with `set_execute_limits`.
+- Responses over 65,535 bytes are cut to fit when sent by the built-in networking, and a warning is logged.
 - `args.team` ignores case, so `red` finds a team called `Red`.
 - Errors from Centurion have a `key` and `params` next to their English text, on both `Err` and `Response`, so that a UI can translate them. A type's `check` can return an `Err` as well as a string. Suggestions can have a `description_key` for the same reason.
 - `set_logger` to route warnings and errors elsewhere. Errors thrown by guards and commands are logged with a traceback.
+- Luau: `command(name, { ... }):callback(fn)` registers a command with the callback's parameters inferred from its `arguments`.
 - Luau exports the `ExecutionContext`, `Guard` and `GuardList` types, `SingleArgumentType` and `ListArgumentType`, and the sync types (`SyncServer`, `SyncClient`, `SyncPayload`, `SyncCallback`, `NetworkedMap`, `NetworkedState` and `SyncedCommand`).
 - `unregister_command`, `unregister_guard`, `parse_text`, `resolve_command`, `transform_args`, `check_args`, `transform_arg`, `check_arg` and `assign_args` are exported.
 - TypeScript: arguments are typed as `Argument<T>`, where `T` is the value the callback receives, instead of as the value itself. `optional`, `num_args` and `rest` only accept arguments. `@Command` methods are type-checked against their `arguments`.
@@ -56,6 +60,8 @@ See the [migration guide](https://centurion.paradoxum.dev/docs/guides/migration)
 - Syntax highlighting in the input, including invalid arguments.
 - A full usage line for the current command with the current argument highlighted.
 - Suggestion navigation, clickable suggestions and matched characters highlighted in suggestions.
+- Touch support: suggestions are a row of chips to tap, or hold for a description, and the header has a `Close` button. The terminal shrinks to stay above the on-screen keyboard.
+- Gamepad and console support: select and complete suggestions, browse history, edit, run and close with the gamepad, with hints that show the connected controller's buttons.
 - Subcommands are suggested alongside a command's first argument.
 - Argument suggestions show their description, and can be found by their aliases.
 - Arguments are checked with `check_args` and `check_arg` while typing, so a type with a `check` isn't transformed on every keystroke.
