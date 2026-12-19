@@ -22,6 +22,7 @@ local CENTURION_SHIM = [[
 local centurion = require("./roblox_packages/centurion")
 
 export type Argument = centurion.Argument
+export type ArgumentRange = centurion.ArgumentRange
 export type Command<T...> = centurion.Command<T...>
 export type ErrorParams = centurion.ErrorParams
 export type Response = centurion.Response
