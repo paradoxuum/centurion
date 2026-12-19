@@ -16,6 +16,10 @@ export default defineConfig({
 			prerender: {
 				enabled: true,
 				crawlLinks: true,
+				// links to a section count as separate pages, but are written to the same file. The
+				// server that renders them also serves files already written, so it can read one while
+				// it's being replaced and save the page as empty
+				filter: ({ path }) => !path.includes("#"),
 			},
 
 			pages: [
