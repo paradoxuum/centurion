@@ -95,7 +95,12 @@ local MAX_NESTING = 4
 -- later event from reaching the player too
 local function sanitize(res: types.Err, nesting: number?): types.Err
 	local level = nesting or 1
-	local copy = { success = false :: false, error = tostring(res.error) }
+	local copy = {
+		success = false :: false,
+		error = tostring(res.error),
+		key = nil :: string?,
+		params = nil :: types.ErrorParams?,
+	}
 
 	-- without its params, the error can only be shown as its finished text
 	if type(res.key) ~= "string" or level > MAX_NESTING then

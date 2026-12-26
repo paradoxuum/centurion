@@ -361,15 +361,23 @@ local function register_synced<T...>(name: string | { string }, command: types.C
 	end
 end
 
-local function register<T...>(name: string | { string }, command: types.Command<T...>)
+-- `N` works around a new solver bug. a table literal can only omit optional props
+-- in a generic call if one of its type parameters is inferred, and packs like
+-- `T...` don't count, so `N` is there to always be inferred from the name
+local function register<N, T...>(name: N & (string | { string }), command: types.Command<T...>)
 	if type(command.callback) ~= "function" then
-		local first = if type(name) == "table" then name[1] else name
+		local names = name :: string | { string }
+		local first = if type(names) == "table" then names[1] else names
 		error(`Command '{first}' needs a callback function.`)
 	end
 	register_synced(name, command)
 end
 
-local function command<T...>(name: string | { string }, definition: types.CommandDefinition<T...>): types.CommandBuilder<T...>
+-- `N` is needed for the same reason as in `register`
+local function command<N, T...>(
+	name: N & (string | { string }),
+	definition: types.CommandDefinition<T...>
+): types.CommandBuilder<T...>
 	return {
 		callback = function(_self, callback)
 			local cmd = table.clone(definition) :: any
