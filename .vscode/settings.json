@@ -25,5 +25,6 @@
 	"luau-lsp.completion.imports.separateGroupsWithLine": true,
 	"luau-lsp.fflags.enableNewSolver": true,
 	"luau-lsp.fflags.enableByDefault": true,
+	"luau-lsp.sourcemap.autogenerate": true,
 	"stylua.targetReleaseVersion": "latest"
 }
