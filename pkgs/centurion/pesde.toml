@@ -1,5 +1,5 @@
 name = "paradoxuum/centurion"
-version = "2.0.0-rc.10"
+version = "2.0.0-rc.11"
 description = "A command framework for Roblox"
 authors = ["paradoxuum"]
 repository = "https://github.com/paradoxuum/centurion"

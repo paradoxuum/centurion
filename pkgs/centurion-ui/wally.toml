@@ -9,4 +9,4 @@ exclude = ["TODO.md", "package.json", "centurion.luau", "node_modules", "vide", 
 
 [dependencies]
 vide = "centau/vide@0.4.1"
-centurion = "paradoxuum/centurion@2.0.0-rc.10"
+centurion = "paradoxuum/centurion@2.0.0-rc.11"
