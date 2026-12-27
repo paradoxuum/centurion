@@ -44,3 +44,26 @@ open_terminal_btn.TextSize = 24
 open_terminal_btn.MouseButton1Click:Connect(function()
 	centurion_ui.open()
 end)
+
+centurion
+	.command("view", {
+		description = "View sky for Centurion",
+	})
+	:callback(function()
+		local camera = workspace.CurrentCamera
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = CFrame.lookAt(Vector3.new(0, 16, 0), Vector3.new(16, 16, 0)) * CFrame.Angles(math.rad(35), 0, 0)
+
+		local baseplate = workspace:FindFirstChild("Baseplate")
+		if baseplate == nil or baseplate:IsA("BasePart") == false then
+			return
+		end
+
+		-- local baseplate_texture = baseplate:FindFirstChild("Texture") :: Texture
+		-- baseplate_texture.Transparency = 1
+		-- (baseplate :: Part).Transparency = 1
+
+		game:GetService("UserInputService").MouseIconEnabled = false
+
+		centurion.unregister_command("view")
+	end)
