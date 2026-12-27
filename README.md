@@ -42,7 +42,7 @@
 ```toml
 # wally.toml
 [dependencies]
-centurion = "paradoxuum/centurion@2.0.0-rc.11"
+centurion = "paradoxuum/centurion@2.0.0-rc.12"
 centurion-ui = "paradoxuum/centurion-ui@2.0.0-rc.18"
 ```
 
