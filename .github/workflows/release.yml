@@ -1,0 +1,224 @@
+# Publishes the versions on main to npm, Wally and pesde. Bump the versions and
+# push them first, then start this from the Actions tab.
+#
+# Every run checks the code and does a dry run. If "Dry run only" is off, it then
+# waits for approval from the `release` environment, which needs:
+# - required reviewers, and deployments limited to main
+# - a WALLY_TOKEN secret: the token in ~/.wally/auth.toml after `wally login`
+# - a PESDE_TOKEN secret: what `pesde auth token` prints between the quotes,
+#   including "Bearer"
+#
+# npm has no token. Each package's settings on npmjs.com need a trusted publisher
+# for this repository, with the workflow release.yml, the environment `release`
+# and `npm publish` allowed.
+#
+# Versions a registry already has are skipped, so a failed run can be repeated.
+
+name: Release
+run-name: Release ${{ inputs.package }} to ${{ inputs.registry }}${{ inputs.dry_run && ' (dry run)' || '' }}
+
+on:
+    workflow_dispatch:
+        inputs:
+            package:
+                description: Package
+                type: choice
+                options: [all, centurion, centurion-ui]
+                default: all
+            registry:
+                description: Registry
+                type: choice
+                options: [all, npm, wally, pesde]
+                default: all
+            dry_run:
+                description: Dry run only
+                type: boolean
+                default: true
+
+permissions:
+    contents: read
+
+concurrency:
+    group: release
+    cancel-in-progress: false
+
+env:
+    # The scripts publish every package when none are named
+    PACKAGE: ${{ inputs.package != 'all' && inputs.package || '' }}
+
+# Actions are pinned to commits since they run next to the publishing tokens
+jobs:
+    lint:
+        uses: ./.github/workflows/ci.yml
+
+    test:
+        uses: ./.github/workflows/unit-test.yml
+
+    dry-run:
+        name: Dry run
+        needs: [lint, test]
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - name: Check branch
+              if: ${{ !inputs.dry_run && github.ref != 'refs/heads/main' }}
+              run: |
+                  echo "::error::Releases can only be published from main"
+                  exit 1
+
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  submodules: true
+                  persist-credentials: false
+
+            - name: Install Rokit
+              uses: CompeyDev/setup-rokit@b6ae4cc687c3e594f679977282191d4719daaf17 # v0.2.2
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+            - name: Install Node.js
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 24
+                  package-manager-cache: false
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile --ignore-scripts
+
+            - name: npm
+              if: ${{ inputs.registry == 'all' || inputs.registry == 'npm' }}
+              run: lune run scripts/npm-publish $PACKAGE --dry-run
+
+            - name: Wally
+              if: ${{ inputs.registry == 'all' || inputs.registry == 'wally' }}
+              run: lune run scripts/wally-publish $PACKAGE --dry-run
+
+            - name: pesde
+              if: ${{ inputs.registry == 'all' || inputs.registry == 'pesde' }}
+              run: lune run scripts/pesde-publish $PACKAGE --dry-run
+
+    npm:
+        needs: dry-run
+        if: ${{ !inputs.dry_run && (inputs.registry == 'all' || inputs.registry == 'npm') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        environment: release
+        permissions:
+            contents: read
+            id-token: write # npm trusted publishing
+        outputs:
+            released: ${{ steps.publish.outputs.released }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  submodules: true
+                  persist-credentials: false
+
+            - name: Install Rokit
+              uses: CompeyDev/setup-rokit@b6ae4cc687c3e594f679977282191d4719daaf17 # v0.2.2
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+            - name: Install Node.js
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 24
+                  package-manager-cache: false
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile --ignore-scripts
+
+            - name: Publish
+              id: publish
+              run: lune run scripts/npm-publish $PACKAGE
+
+    wally:
+        name: Wally
+        needs: dry-run
+        if: ${{ !inputs.dry_run && (inputs.registry == 'all' || inputs.registry == 'wally') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        environment: release
+        outputs:
+            released: ${{ steps.publish.outputs.released }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Install Rokit
+              uses: CompeyDev/setup-rokit@b6ae4cc687c3e594f679977282191d4719daaf17 # v0.2.2
+
+            - name: Log in
+              working-directory: pkgs/centurion
+              env:
+                  WALLY_TOKEN: ${{ secrets.WALLY_TOKEN }}
+              run: wally login --token "${WALLY_TOKEN:?The release environment has no WALLY_TOKEN secret}"
+
+            - name: Publish
+              id: publish
+              run: lune run scripts/wally-publish $PACKAGE
+
+    pesde:
+        needs: dry-run
+        if: ${{ !inputs.dry_run && (inputs.registry == 'all' || inputs.registry == 'pesde') }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        environment: release
+        outputs:
+            released: ${{ steps.publish.outputs.released }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Install Rokit
+              uses: CompeyDev/setup-rokit@b6ae4cc687c3e594f679977282191d4719daaf17 # v0.2.2
+
+            # `pesde auth login` saves the token to the system's keyring, which
+            # runners don't have, so this writes it to the config instead
+            - name: Log in
+              working-directory: pkgs/centurion
+              env:
+                  PESDE_TOKEN: ${{ secrets.PESDE_TOKEN }}
+              run: |
+                  token="${PESDE_TOKEN:?The release environment has no PESDE_TOKEN secret}"
+                  mkdir -p ~/.pesde
+                  printf '[tokens]\n"https://github.com/pesde-pkg/index" = "%s"\n' "$token" > ~/.pesde/config.toml
+                  pesde auth whoami
+
+            - name: Publish
+              id: publish
+              run: lune run scripts/pesde-publish $PACKAGE
+
+    # Tags what was published, e.g. centurion-v2.0.0-rc.12. Runs once every
+    # registry has succeeded or been left out
+    tag:
+        name: Tag
+        needs: [npm, wally, pesde]
+        if: ${{ !cancelled() && !failure() && !inputs.dry_run }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: write
+        steps:
+            - name: Create tags
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+                  RELEASED: ${{ needs.npm.outputs.released }} ${{ needs.wally.outputs.released }} ${{ needs.pesde.outputs.released }}
+              run: |
+                  for tag in $(printf '%s\n' $RELEASED | sort -u); do
+                      if gh api "repos/$GH_REPO/git/ref/tags/$tag" --silent 2>/dev/null; then
+                          echo "$tag already exists"
+                      else
+                          gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+                          echo "Created $tag"
+                      fi
+                  done

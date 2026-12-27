@@ -12,7 +12,7 @@
 	lune run scripts/pesde-publish [package...] [--dry-run]
 
 	Publishes every package unless some are named, e.g. `centurion-ui` for a
-	release of the UI alone. pesde rejects versions that already exist.
+	release of the UI alone. Versions that are already on pesde are skipped.
 ]]
 
 local fs = require("@lune/fs")
@@ -49,6 +49,13 @@ return vide
 staging.publish_staged({
 	name = "pesde",
 
+	is_published = function(pkg, version)
+		-- pesde names can't have dashes.
+		local name = string.gsub(pkg, "-", "_")
+		local metadata = staging.fetch(`https://registry.pesde.daimond113.com/v1/packages/paradoxuum%2F{name}`)
+		return metadata ~= nil and metadata.versions[version] ~= nil
+	end,
+
 	stage = function(root, dir)
 		staging.copy_packages(root, dir, { "pesde.toml" })
 		fs.copy(`{root}/pesde.toml`, `{dir}/pesde.toml`)
@@ -58,17 +65,15 @@ staging.publish_staged({
 		local ui = `{dir}/pkgs/centurion-ui`
 		fs.writeFile(`{ui}/centurion.luau`, CENTURION_SHIM)
 		fs.writeFile(`{ui}/vide.luau`, VIDE_SHIM)
+
+		staging.run("pesde", { "install" }, dir)
 	end,
 
-	publish = function(dir, packages, dry_run)
-		staging.run("pesde", { "install" }, dir)
-
+	publish = function(dir, pkg, _version, dry_run)
 		local args = { "publish", "-y" }
 		if dry_run then
 			table.insert(args, "--dry-run")
 		end
-		for _, pkg in packages do
-			staging.run("pesde", args, `{dir}/pkgs/{pkg}`)
-		end
+		staging.run("pesde", args, `{dir}/pkgs/{pkg}`)
 	end,
 })

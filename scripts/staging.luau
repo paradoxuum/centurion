@@ -1,16 +1,21 @@
 --[[
 	Shared by the publish scripts: parses their arguments, checks the manifests
-	agree on versions and publishes from a temporary copy of the packages.
+	agree on versions, skips versions the registry already has and publishes the
+	rest, from a temporary copy of the packages if the registry needs one.
 ]]
 
 local fs = require("@lune/fs")
+local net = require("@lune/net")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 
 export type PublishOptions = {
 	name: string,
-	stage: (root: string, dir: string) -> (),
-	publish: (dir: string, packages: { string }, dry_run: boolean) -> (),
+	is_published: (pkg: string, version: string) -> boolean,
+	-- Fills `dir` with what to publish. Without it, packages are published from
+	-- the repository.
+	stage: ((root: string, dir: string) -> ())?,
+	publish: (dir: string, pkg: string, version: string, dry_run: boolean) -> (),
 }
 
 -- centurion first: centurion-ui depends on the version it publishes.
@@ -81,6 +86,28 @@ local function check_versions(root: string, packages: { string })
 	end
 end
 
+-- The JSON a registry responds with, or nil if it has nothing at the url. A
+-- registry that can't be reached is treated the same, as it rejects versions
+-- that already exist anyway.
+local function fetch(url: string, headers: { [string]: string }?): any
+	local ok, response = pcall(net.request, { url = url, headers = headers })
+	if not ok or not response.ok then
+		return nil
+	end
+	return serde.decode("json", response.body)
+end
+
+-- Lets the release workflow tag what was published. `released` is every package
+-- published so far, since a later value for an output replaces the last one.
+local function write_output(released: { string })
+	local path = process.env.GITHUB_OUTPUT
+	if path == nil then
+		return
+	end
+	local existing = if fs.isFile(path) then fs.readFile(path) else ""
+	fs.writeFile(path, `{existing}released={table.concat(released, " ")}\n`)
+end
+
 local function run(program: string, args: { string }, cwd: string)
 	local result = process.exec(program, args, { cwd = cwd, stdio = "inherit" })
 	if not result.ok then
@@ -125,16 +152,43 @@ local function publish_staged(options: PublishOptions)
 		process.exit(1)
 	end
 
+	local pending: { { pkg: string, version: string } } = {}
+	for _, pkg in packages do
+		local version = read_manifest(root, pkg, "package.json").version
+		if not options.is_published(pkg, version) then
+			table.insert(pending, { pkg = pkg, version = version })
+		elseif dry_run then
+			print(`{pkg} {version} is already on {options.name}, so it would be skipped`)
+			table.insert(pending, { pkg = pkg, version = version })
+		else
+			print(`Skipping {pkg} {version}, which is already on {options.name}`)
+		end
+	end
+	if #pending == 0 then
+		return
+	end
+
 	local tmp = string.gsub(process.env.TMPDIR or process.env.TEMP or "/tmp", "[/\\]$", "")
-	local dir = `{tmp}/centurion-{options.name}-{os.time()}`
+	local staged = `{tmp}/centurion-{options.name}-{os.time()}`
 
 	local ok, err = pcall(function()
-		options.stage(root, dir)
-		options.publish(dir, packages, dry_run)
+		if options.stage then
+			options.stage(root, staged)
+		end
+
+		local released = {}
+		for _, item in pending do
+			print(`{if dry_run then "Checking" else "Publishing"} {item.pkg} {item.version}`)
+			options.publish(if options.stage then staged else root, item.pkg, item.version, dry_run)
+			if not dry_run then
+				table.insert(released, `{item.pkg}-v{item.version}`)
+				write_output(released)
+			end
+		end
 	end)
 
-	if fs.isDir(dir) then
-		fs.removeDir(dir)
+	if fs.isDir(staged) then
+		fs.removeDir(staged)
 	end
 
 	if not ok then
@@ -145,6 +199,7 @@ end
 
 return {
 	run = run,
+	fetch = fetch,
 	copy_packages = copy_packages,
 	publish_staged = publish_staged,
 }
