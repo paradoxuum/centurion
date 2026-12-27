@@ -11,7 +11,7 @@ See the [migration guide](https://centurion.paradoxum.dev/docs/guides/migration)
 
 - `Centurion.server()` and `Centurion.client()` are replaced by `setup_networking()`, called on both server and client.
 - Commands are registered with `register_command(name, { ... })`. Decorators are still supported, but `@Register` and `registry.load()` are removed: require your command modules, then call `register_classes()` once.
-- `CommandContext` is now `ExecutionContext`, and `ctx.text` is now `ctx.input`. `ctx.input` is the raw input string, including for commands run on the server from the client.
+- `CommandContext` is now `ExecutionContext`. `ctx.args` is now `ctx.arguments`, `ctx.path` is now `ctx.command` (a string), `ctx.getReply()` is now `ctx.response`, and `ctx.state` is removed. `ctx.input` is the raw input string, including for commands run on the server from the client.
 - Arguments are created with factory functions (`args.player("target", "The player")`) instead of objects with a `CenturionType`, and are returned from an `arguments` function.
 - `optional`, `num_args` and `rest` are wrapper functions instead of argument fields. Any argument wrapped in `num_args` is passed to the callback as an array, even with a count of 1.
 - Input after the last argument is rejected with an error instead of being ignored. Use `rest` for an argument that takes all of the remaining input.

@@ -79,7 +79,20 @@ local function register_list_type<T, O>(
 	return declarator(type_name)
 end
 
-local function enum(values: { string })
+-- includes `check`, even though enums don't have one, because luau rejects a
+-- table passed to `register_type` if its type leaves out an optional prop
+type EnumType = {
+	transform: (text: string, executor: Player, arg: types.Argument) -> types.Result<string>,
+	suggestions: (
+		text: string,
+		executor: Player,
+		arg: types.Argument,
+		context: types.SuggestionContext
+	) -> types.SuggestionList,
+	check: ((text: string, executor: Player, arg: types.Argument) -> (string | types.Err)?)?,
+}
+
+local function enum(values: { string }): EnumType
 	local transform = function(value: string): types.Result<string>
 		if not table.find(values, value) then
 			return messages.err("invalid_option", { text = value })

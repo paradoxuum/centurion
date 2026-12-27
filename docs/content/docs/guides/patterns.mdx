@@ -123,6 +123,8 @@ executor isn't targeting themselves, belong in the callback.
   </CodeBlockTabsList>
   <CodeBlockTab value="luau">
 ```lua
+local Players = game:GetService("Players")
+
 local COOLDOWN = 5
 local last_used: { [Player]: number } = {}
 

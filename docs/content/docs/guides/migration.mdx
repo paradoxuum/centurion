@@ -5,7 +5,7 @@ icon: GitMerge
 ---
 
 2.x is a full rewrite that adds native Luau support with a reworked API and a built-in permissions system.
-This guide covers every breaking change and how to update your code.
+This guide covers the breaking changes and how to update your code.
 
 ## Updating Centurion
 
@@ -56,6 +56,48 @@ CenturionUI.mount();
 CenturionUI.register_commands();
 ```
 
+### Config options
+
+There is no config object in 2.x. Each option is replaced by a function, or is no longer needed:
+
+| 1.x | 2.x |
+| --- | --- |
+| `guards` | [`add_global_guard`](#guards) |
+| `construct` | The callback passed to [`register_classes`](/docs/guides/flamework#registering-with-dependency-injection) |
+| `syncFilter` | [Roles and permissions](#permissions). Players are only sent the commands they can run |
+| `network` | [`set_network_handler` and `sync`](/docs/guides/networking#custom-networking) |
+| `messages` | The UI's [`translations`](/docs/guides/ui#languages) option |
+| `logLevel` | [`set_logger`](/docs/reference/centurion#set_logger) |
+| `registerBuiltInCommands` | [`CenturionUI.register_commands()`](/docs/guides/ui#built-in-commands), which you call yourself |
+| `defaultContextState` | Removed, along with `ctx.state` |
+| `registerBuiltInTypes` | Removed. The built-in types are always registered |
+| `shortcutsEnabled` | Removed, along with [shortcuts](#shortcuts-removed) |
+| `historyLength`, `syncTimeout` | Removed |
+
+To change the text a 1.x `messages` option set, use the matching string in `translations`. Use `en` for English:
+
+```ts
+// Before
+Centurion.client({
+    messages: {
+        default: "Done.",
+        error: "Something went wrong.",
+        notFound: "No such command.",
+    },
+});
+
+// After
+CenturionUI.configure({
+    translations: {
+        en: {
+            command_executed: "Done.",
+            execute_failed: "Something went wrong.",
+            unknown_command: "No such command.",
+        },
+    },
+});
+```
+
 ## Commands
 
 <Callout type="info">
@@ -77,16 +119,113 @@ class AdminCommands { ... }
 class AdminCommands { ... }
 ```
 
+### `registerCommand` and `registerGroup` removed
+
+`registry.registerCommand` is replaced by `register_command`. The callback and guards are part of the definition, and the group is part
+of the name:
+
+```ts
+// Before
+registry.registerCommand(
+    { name: "kick", description: "Kick a player" },
+    (ctx) => { ... },
+    ["admin"],
+    [isAdmin],
+);
+
+// After
+register_command("admin kick", {
+    description: "Kick a player",
+    guards: [isAdmin],
+    callback: (ctx) => { ... },
+});
+```
+
+Groups no longer need to be registered, so `registerGroup` and the `groups` option of `@Register` are removed. Groups can't have a
+description. `unregisterCommand` is now `unregister_command`, and `unregisterGroup` has no equivalent: unregister each command instead.
+
+### `aliases` is part of the name
+
+Pass an array of names instead of using the `aliases` option. This works in both `@Command` and `register_command`.
+
+```ts
+// Before
+@Command({ name: "teleport", aliases: ["tp"] })
+
+// After
+@Command({ name: ["teleport", "tp"] })
+```
+
+With `register_command`, each name includes the group, e.g. `["admin teleport", "admin tp"]`.
+
 ### `CommandContext` → `ExecutionContext`
 
-The context type is now `ExecutionContext`. The `text` field (raw input string) is renamed to `input`.
+The context type is now `ExecutionContext`, and some of its fields have changed:
 
 | 1.x | 2.x |
 | --- | --- |
-| `ctx.text` | `ctx.input` |
 | `ctx.executor` | `ctx.executor` |
+| `ctx.input` | `ctx.input` |
+| `ctx.args` | `ctx.arguments` |
+| `ctx.path` | `ctx.command`, a string such as `"admin kick"` |
 | `ctx.reply(msg)` | `ctx.reply(msg)` |
 | `ctx.error(msg)` | `ctx.error(msg)` |
+| `ctx.getReply()` | `ctx.response` |
+| `ctx.isReplyReceived()` | `ctx.response !== undefined` |
+| `ctx.state` | Removed |
+
+A response has `message` and `timestamp` fields instead of `text` and `sentAt`. `ctx.input` is now exactly what the player typed,
+including any quotes.
+
+Replying twice was an error in 1.x. In 2.x, the last reply is kept.
+
+### `disableDefaultReply` removed
+
+The terminal UI still shows `Command executed` for a command that doesn't reply. To show nothing, as `disableDefaultReply` did, reply with
+an empty string:
+
+```ts
+// Before
+@Command({ name: "clear", disableDefaultReply: true })
+
+// After
+ctx.reply("");
+```
+
+### Running commands from code
+
+`dispatcher.run` is replaced by `execute_command`. It returns the context directly instead of a `Promise`, and yields until the command
+finishes. On the client, it also takes a player.
+
+```ts
+// Before
+server.dispatcher.run(player, RegistryPath.fromString("admin kick"), ["Bob"]).then((ctx) => {
+    print(ctx.getReply()?.text);
+});
+
+// After
+const ctx = execute_command(player, "admin kick", ["Bob"]);
+print(ctx.response?.message);
+```
+
+Arguments containing spaces now have to be quoted. See [Quoting Arguments](/docs/guides/networking#quoting-arguments).
+
+Commands run this way on the client aren't added to the terminal's history, and `getHistory`, `addHistoryEntry` and `historyUpdated` have
+no equivalent. `clearHistory` is now `CenturionUI.clear()`.
+
+### Signals are now events
+
+The registry's and dispatcher's signals are replaced by functions in [`events`](/docs/guides/commands#events), which return a function
+that disconnects the callback.
+
+| 1.x | 2.x |
+| --- | --- |
+| `registry.commandRegistered` | `events.on_command_register` |
+| `registry.commandUnregistered` | `events.on_command_unregister` |
+| `dispatcher.commandExecuted` | `events.on_command_execute` and `events.on_command_fail` |
+| `registry.groupRegistered`, `registry.groupUnregistered` | Removed |
+
+`commandExecuted` also fired for commands stopped by a guard or an invalid argument. In 2.x, those fire `on_command_fail` instead.
 
 ### Shortcuts removed
 
@@ -128,7 +267,10 @@ arguments: () => [
 | `CenturionType.Team` | `args.team` |
 | `CenturionType.Duration` | `args.duration` |
 
-`args.vector2`, `args.vector3` and `args.rgb_color` are new in 2.x.
+`args.vector2`, `args.vector3`, `args.rgb_color` and [`args.user`](/docs/guides/arguments#users) are new in 2.x.
+
+`args.duration` no longer accepts the units `secs`, `mins`, `hrs`, `wks`, `mos` and `yrs`. Use the singular form, e.g. `min`, or the full
+name, e.g. `minutes`. Input that isn't a duration is now an error instead of `0`.
 
 `args.player` and `args.players` still match exact usernames only. The `*` and `**` shorthands for `@all` and `@others` are removed, so
 use `@all` and `@others` instead. To also match display names and the start of a name, use `args.fuzzy_player` and `args.fuzzy_players`.
@@ -204,6 +346,26 @@ const myType = register_type<number>("positive-int", {
 
 `register_type` returns an argument factory function you use directly in `arguments`.
 
+`TypeBuilder` and `ListTypeBuilder` are removed. Pass the same `transform` and `suggestions` functions to `register_type` or
+`register_list_type`:
+
+```ts
+// Before
+const tags = ListTypeBuilder.create<string[]>("tags")
+    .transform((texts) => TransformResult.ok(texts))
+    .suggestions(() => ["pvp", "pve"])
+    .markForRegistration()
+    .build();
+
+// After
+const tags = register_list_type<string[]>("tags", {
+    transform: (texts) => ({ success: true, value: texts }),
+    suggestions: () => ["pvp", "pve"],
+});
+```
+
+A list type's `suggestions` function now receives the text being typed as a string, instead of an array.
+
 ## Guards
 
 Named guards are now registered with `register_guard`.
@@ -211,6 +373,11 @@ In 1.x, global guards were passed through a config option; in 2.x, they are adde
 
 A guard is still a function that receives the context and returns a `boolean`, but it now has to return `true` to pass. One that returns
 anything other than a boolean, such as a guard that forgets to return, stops the command and logs a warning.
+
+<Callout type="warn">
+In 1.x, a guard that replied with `ctx.reply` or `ctx.error` stopped the command, even if it returned `true`. In 2.x, only the returned
+value matters, so check that these guards return `false`.
+</Callout>
 
 ```ts
 // Before — global guards in config
@@ -240,6 +407,9 @@ kick(ctx: ExecutionContext, target: Player) { ... }
 1.x had no built-in permissions system. 2.x introduces roles with named permissions and inheritance.
 See the [Permissions guide](/docs/guides/permissions) for details.
 
+If you used `syncFilter` to hide commands from players, give those commands `roles` or `permissions` instead. By default, players are only
+sent the commands they can run. A guard doesn't hide a command, it only stops it from running.
+
 ## Command Discovery
 
 In 1.x, `registry.load(container)` automatically required all ModuleScripts in a folder.
@@ -254,3 +424,67 @@ import "./commands/admin";
 import "./commands/moderation";
 register_classes();
 ```
+
+## Terminal UI
+
+### Functions
+
+| 1.x | 2.x |
+| --- | --- |
+| `CenturionUI.start(client, options)` | `CenturionUI.mount()`, with options passed to `CenturionUI.configure()` |
+| `CenturionUI.updateOptions(options)` | `CenturionUI.configure(options)` |
+| `CenturionUI.isVisible()` | `CenturionUI.is_open()` |
+| `CenturionUI.setVisible(visible)` | `CenturionUI.open()` and `CenturionUI.close()` |
+
+```ts
+// Before
+CenturionUI.start(client, {
+    activationKeys: [Enum.KeyCode.F4],
+    palette: DefaultPalette.latte,
+    backgroundTransparency: 0.1,
+});
+
+// After
+CenturionUI.mount([Enum.KeyCode.F4]);
+CenturionUI.configure({
+    theme: CenturionUI.themes.latte,
+    transparency: 0.1,
+});
+```
+
+### Options
+
+| 1.x | 2.x |
+| --- | --- |
+| `anchor` | `anchor` |
+| `position` | `position`, which has to be a `UDim2` instead of a function |
+| `size` | `width`, a `UDim`. The height can't be set |
+| `displayOrder` | `display_order` |
+| `backgroundTransparency` | `transparency` |
+| `hideOnLostFocus` | `hide_on_lost_focus` |
+| `activationKeys` | `activation_keys`, or the keys passed to `mount` |
+| `font` | `font`, a single `Font` instead of one for each weight |
+| `palette` | `theme` |
+| `autoLocalize` | `auto_localize` |
+
+`DefaultPalette` is now `CenturionUI.themes`, and the `InterfacePalette` type is now `Theme`. See the
+[options reference](/docs/guides/ui#options-reference) for everything else you can change.
+
+<Callout type="info">
+`autoLocalize` was off by default in 1.x, but `auto_localize` is on. Roblox can add the descriptions of your commands to your localization
+table and translate them, if your experience has that turned on. Set it to `false` to
+[keep them out of the table](/docs/guides/ui#your-descriptions).
+</Callout>
+
+### Built-in commands
+
+The built-in commands are only added if you call `CenturionUI.register_commands()`.
+
+| 1.x | 2.x |
+| --- | --- |
+| `clear` | `clear` |
+| `centurion theme` | `theme` |
+| `centurion version` | Removed |
+
+To group them under a name again, pass a `prefix`, e.g. `CenturionUI.register_commands({ prefix: "centurion" })`. This applies to both
+commands, so `clear` becomes `centurion clear`.

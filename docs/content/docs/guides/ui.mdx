@@ -414,14 +414,15 @@ Use `translate_description` to translate descriptions without Roblox, such as wi
   </CodeBlockTabsList>
   <CodeBlockTab value="luau">
 ```lua
-local descriptions = {
+local descriptions: { [string]: { [string]: string } } = {
     es = { ["Kick a player"] = "Expulsa a un jugador" },
 }
 
 centurion_ui.configure({
     translate_description = function(description, locale)
         -- `es-mx` and `es-es` both use `es`
-        local strings = descriptions[locale:match("^%a+")]
+        local language = locale:match("^%a+") or locale
+        local strings = descriptions[language]
         return strings and strings[description]
     end,
 })

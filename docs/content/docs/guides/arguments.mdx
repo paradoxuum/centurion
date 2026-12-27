@@ -157,12 +157,14 @@ that doesn't exist is reported when the command runs.
   </CodeBlockTabsList>
   <CodeBlockTab value="luau">
 ```lua
+local Players = game:GetService("Players")
+
 centurion.register_command("unban", {
     arguments = function()
         return centurion.args.user("target", "Who to unban")
     end,
     callback = function(_ctx, target: centurion.UserInfo)
-        Players:UnbanAsync({ UserIds = { target.id } })
+        Players:UnbanAsync({ UserIds = { target.id }, ApplyToUniverse = true })
         return `Unbanned {target.name}`
     end,
 })
@@ -170,6 +172,9 @@ centurion.register_command("unban", {
   </CodeBlockTab>
   <CodeBlockTab value="ts">
 ```ts
+import { register_command, args } from "@rbxts/centurion";
+import { Players } from "@rbxts/services";
+
 register_command("unban", {
     arguments: () => [args.user("target", "Who to unban")],
     callback: (_ctx, target) => {
