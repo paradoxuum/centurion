@@ -25,7 +25,7 @@
 
 ## ✨ Features
 
-- 🌙 **Luau and roblox-ts.** Written in Luau with full TypeScript typings, and available on both Wally and npm.
+- 🌙 **Luau and roblox-ts.** Written in Luau with full TypeScript typings, and available on Wally, pesde and npm.
 
 - ✏️ **Simple to define.** Register commands with a plain table, or use decorators and classes in roblox-ts.
 
@@ -44,6 +44,13 @@
 [dependencies]
 centurion = "paradoxuum/centurion@2.0.0-rc.12"
 centurion-ui = "paradoxuum/centurion-ui@2.0.0-rc.18"
+```
+
+```bash
+# pesde (package names can't have dashes, so the UI is centurion_ui)
+pesde add paradoxuum/centurion
+pesde add paradoxuum/centurion_ui
+pesde install
 ```
 
 ```bash
