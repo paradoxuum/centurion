@@ -1,6 +1,6 @@
 # Centurion Changelog
 
-## v2.0.0 centurion, centurion-ui (unreleased)
+## v2.0.0 centurion, centurion-ui (2027-01-01)
 
 A full rewrite in Luau with a reworked API. Both packages are now available on Wally and pesde as well as npm.
 See the [migration guide](https://centurion.paradoxum.dev/docs/guides/migration) for upgrading from 1.x.
