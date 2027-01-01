@@ -1,9 +1,9 @@
 import { CodeShowcase } from "@/components/home/code-showcase";
-import { ShaderLayer, useMounted } from "@/components/home/shader-layer";
+import { ShaderLayer } from "@/components/home/shader-layer";
 import { TerminalDemo } from "@/components/home/terminal-demo";
 import { baseOptions } from "@/lib/layout.shared";
 import { appName, pageMeta } from "@/lib/shared";
-import { Dithering, GrainGradient, LiquidMetal, MeshGradient } from "@paper-design/shaders-react";
+import { Dithering, GrainGradient, MeshGradient } from "@paper-design/shaders-react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import { useTheme } from "fumadocs-ui/provider/base";
@@ -136,40 +136,12 @@ function Hero() {
 }
 
 function HeroLogo() {
-	const { speed } = useShaderSettings();
-	const mounted = useMounted();
-
 	return (
-		<div className="relative size-36 sm:size-44">
-			{/* Static logo, shown until the liquid metal shader has taken over */}
-			<img
-				src="/logo.svg"
-				alt="Centurion"
-				className={`absolute inset-0 size-full object-contain p-[9%] invert dark:invert-0 transition-opacity duration-700 ${
-					mounted ? "opacity-0 delay-500" : "opacity-100"
-				}`}
-			/>
-			{mounted && (
-				<LiquidMetal
-					aria-hidden
-					image="/logo.svg"
-					colorBack="#00000000"
-					colorTint="#fbbf24"
-					repetition={4}
-					softness={0.45}
-					shiftRed={0.3}
-					shiftBlue={0.3}
-					distortion={0.1}
-					contour={0.6}
-					angle={70}
-					speed={speed(0.6)}
-					fit="contain"
-					scale={0.82}
-					className="absolute inset-0 animate-fd-fade-in duration-1000"
-					style={fill}
-				/>
-			)}
-		</div>
+		<img
+			src="/logo.svg"
+			alt="Centurion"
+			className="size-36 sm:size-44 object-contain p-3 sm:p-4 invert dark:invert-0"
+		/>
 	);
 }
 

@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
  * Delays mounting until after hydration. Some shaders error on slower devices
  * when their uniform images aren't fully loaded yet, so give them a moment.
  */
-export function useMounted(delay = 400) {
+function useMounted(delay = 400) {
 	const [mounted, setMounted] = useState(false);
 
 	useEffect(() => {
