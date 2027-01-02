@@ -82,33 +82,33 @@ local function myers_32(a: string, b: string, a_len: number, b_len: number): num
 	return sc
 end
 
-local function myers_x(b: string, a: string, a_len: number, b_len: number): number
+-- `b` is the longer string, and is processed in blocks of 32 characters
+local function myers_x(b: string, a: string, b_len: number, a_len: number): number
 	local h_size = CEIL(a_len / 32)
 	local v_size = CEIL(b_len / 32)
 	local phc = TCREATE(h_size, -1)
 	local mhc = TCREATE(h_size, 0)
 	local a_bytes = GET_BYTES(a, a_len)
 	local b_bytes = GET_BYTES(b, b_len)
-	local v_min = MIN(32, b_len)
-	local j_outside = 1
+	local score = b_len
+	local last_bit = (b_len - 1) % 32
 
-	for j = 1, v_size - 1 do
-		local previous_j = j - 1
-		local v_len = (v_min + previous_j) * 32
-		local start = previous_j * 32
+	for block = 1, v_size do
+		local start = (block - 1) * 32
+		local v_len = MIN(start + 32, b_len)
+		local is_last = block == v_size
 		local pv = -1
 		local mv = 0
-		j_outside += 1
 
 		-- Set the bits for characters in string b
-		for k = start + 1, v_len, -start do
+		for k = start + 1, v_len do
 			local b_byte = b_bytes[k]
-			PEQ[b_byte] = OR(PEQ[b_byte], LSHIFT(1, k - start))
+			PEQ[b_byte] = OR(PEQ[b_byte], LSHIFT(1, k - start - 1))
 		end
 
 		for index, byte in a_bytes do
-			local index_32floor = (index // 32) + 1
-			local index_32modulo = index % 32
+			local index_32floor = (index - 1) // 32 + 1
+			local index_32modulo = (index - 1) % 32
 
 			local phc_value = phc[index_32floor]
 			local mhc_value = mhc[index_32floor]
@@ -116,9 +116,14 @@ local function myers_x(b: string, a: string, a_len: number, b_len: number): numb
 			local pb = AND(RSHIFT(phc_value, index_32modulo), 1)
 			local mb = AND(RSHIFT(mhc_value, index_32modulo), 1)
 			local xv = OR(eq, mv)
-			local xh = OR(XOR(AND(OR(OR(eq, mb), pv), pv) + pv, pv), eq, mb)
+			local xh = OR(XOR(AND(OR(eq, mb), pv) + pv, pv), eq, mb)
 			local ph = OR(mv, NOT(OR(xh, pv)))
 			local mh = AND(pv, xh)
+
+			if is_last then
+				score += AND(RSHIFT(ph, last_bit), 1) - AND(RSHIFT(mh, last_bit), 1)
+			end
+
 			if XOR(RSHIFT(ph, 31), pb) == 1 then
 				phc[index_32floor] = XOR(phc_value, LSHIFT(1, index_32modulo))
 			end
@@ -126,60 +131,16 @@ local function myers_x(b: string, a: string, a_len: number, b_len: number): numb
 				mhc[index_32floor] = XOR(mhc_value, LSHIFT(1, index_32modulo))
 			end
 
-			pv = OR(OR(LSHIFT(mh, 1), mb), NOT(OR(xv, ph)))
-			mv = AND(OR(LSHIFT(ph, 1), pb), xv)
+			ph = OR(LSHIFT(ph, 1), pb)
+			mh = OR(LSHIFT(mh, 1), mb)
+			pv = OR(mh, NOT(OR(xv, ph)))
+			mv = AND(ph, xv)
 		end
 
 		-- Reset the PEQ array for the current block
 		for k = start + 1, v_len do
 			PEQ[b_bytes[k]] = 0
 		end
-	end
-
-	local start = (j_outside - 1) * 32
-	local v_len = MIN(32, b_len - start) + start
-	local pv = -1
-	local mv = 0
-
-	-- Set the bits for characters in string b
-	for k = start + 1, v_len, -start do
-		local byte = b_bytes[k]
-		PEQ[byte] = OR(PEQ[byte], LSHIFT(1, k))
-	end
-
-	local score = b_len
-
-	for index, byte in a_bytes do
-		local index_32floor = (index // 32) + 1
-		local index_32modulo = index % 32
-
-		local phc_value = phc[index_32floor]
-		local mhc_value = mhc[index_32floor]
-		local eq = PEQ[byte]
-		local pb = AND(RSHIFT(phc_value, index_32modulo), 1)
-		local mb = AND(RSHIFT(mhc_value, index_32modulo), 1)
-		local xv = OR(eq, mv)
-		local xh = OR(XOR(AND(OR(OR(eq, mb), pv), pv) + pv, pv), eq, mb)
-		local ph = OR(mv, NOT(OR(xh, pv)))
-		local mh = AND(pv, xh)
-		local b_subbed = b_len - 1
-		score += AND(RSHIFT(ph, b_subbed), 1) - AND(RSHIFT(mh, b_subbed), 1)
-
-		if XOR(RSHIFT(ph, 31), pb) == 1 then
-			phc[index_32floor] = XOR(phc_value, LSHIFT(1, index_32modulo))
-		end
-
-		if XOR(RSHIFT(mh, 31), mb) == 1 then
-			mhc[index_32floor] = XOR(mhc_value, LSHIFT(1, index_32modulo))
-		end
-
-		pv = OR(OR(LSHIFT(mh, 1), mb), NOT(OR(xv, ph)))
-		mv = AND(OR(LSHIFT(ph, 1), pb), xv)
-	end
-
-	-- Reset the PEQ array for the last block
-	for k = start + 1, v_len do
-		PEQ[b_bytes[k]] = 0
 	end
 
 	return score
